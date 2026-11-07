@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { bus, db } from './services';
 import { exportAll, importAll, tableStats, wipeAll } from '@/core/db/backup';
+import { seedFoods } from '@/modules/nutrition/seed/seed';
 import { recentActivity } from '@/core/db/meta';
 import { toLocalDate } from '@/core/time/dates';
 import { Button, Card } from '@/ui/components';
@@ -17,6 +18,7 @@ const TABLE_LABELS: Record<string, string> = {
   recipeIngredients: 'Ингредиенты',
   meals: 'Приёмы пищи',
   mealItems: 'Продукты в приёмах',
+  mealTemplates: 'Шаблоны приёмов пищи',
   exercises: 'Упражнения',
   programs: 'Программы',
   programDays: 'Дни программ',
@@ -60,6 +62,7 @@ export function ImportControl({ onDone, label = 'Импорт из файла' }
     if (!pending) return;
     try {
       const report = await importAll(db, pending.data, { mode, bus });
+      await seedFoods(db); // копия могла быть сделана со старой базой продуктов
       const count = Object.values(report.imported).reduce((a, b) => a + (b ?? 0), 0);
       const rejected = report.rejected.length ? `, отклонено строк: ${report.rejected.length}` : '';
       setMessage({ kind: 'ok', text: `Загружено записей: ${count}${rejected}.` });
@@ -195,7 +198,7 @@ export function DataCard() {
               сделайте экспорт, если данные нужны.
             </p>
             <div className="btn-row">
-              <Button variant="danger" onClick={() => wipeAll(db).then(() => setConfirmWipe(false))}>
+              <Button variant="danger" onClick={() => wipeAll(db).then(() => seedFoods(db)).then(() => setConfirmWipe(false))}>
                 Да, удалить всё
               </Button>
               <Button variant="ghost" onClick={() => setConfirmWipe(false)}>

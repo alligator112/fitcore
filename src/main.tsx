@@ -4,11 +4,13 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './app/AppShell';
 import { RequireUser } from './app/RequireUser';
 import { TodayPage } from './pages/TodayPage';
-import { NutritionPage, ProgressPage, TrainingPage } from './pages/PlaceholderPages';
+import { ProgressPage, TrainingPage } from './pages/PlaceholderPages';
+import { NutritionPage } from './pages/NutritionPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { initTheme } from './ui/theme';
 import './ui/styles.css';
+import './ui/nutrition.css';
 
 initTheme();
 

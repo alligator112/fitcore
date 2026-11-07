@@ -37,12 +37,13 @@ export const TABLES = {
   nutritionTargets: { schema: S.NutritionTargetSchema, indexes: 'id, userId, [userId+effectiveFrom]', owner: 'profile' },
 
   // Питание
-  foods: { schema: S.FoodSchema, indexes: 'id, ownerUserId, name, barcode', owner: 'nutrition' },
+  foods: { schema: S.FoodSchema, indexes: 'id, ownerUserId, name, barcode, category', owner: 'nutrition' },
   foodPortions: { schema: S.FoodPortionSchema, indexes: 'id, foodId', owner: 'nutrition' },
   recipes: { schema: S.RecipeSchema, indexes: 'id, ownerUserId', owner: 'nutrition' },
   recipeIngredients: { schema: S.RecipeIngredientSchema, indexes: 'id, recipeId, foodId', owner: 'nutrition' },
   meals: { schema: S.MealSchema, indexes: 'id, userId, [userId+localDate]', owner: 'nutrition' },
   mealItems: { schema: S.MealItemSchema, indexes: 'id, mealId, foodId, recipeId', owner: 'nutrition' },
+  mealTemplates: { schema: S.MealTemplateSchema, indexes: 'id, userId', owner: 'nutrition' },
 
   // Тренировки
   exercises: { schema: S.ExerciseSchema, indexes: 'id, ownerUserId, name, primaryMuscle', owner: 'training' },

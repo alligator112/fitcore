@@ -1,0 +1,228 @@
+/* ───────── Питание ───────── */
+:root {
+  /* цвет столбцов графиков: проверен валидатором палитры на светлоту и контраст в обеих темах */
+  --chart-bar: #16a34a;
+}
+.tabs-row {
+  margin-bottom: 16px;
+}
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.btn-row.tight {
+  margin-top: -4px;
+}
+.date-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.date-nav .icon-btn {
+  font-size: 24px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.date-label {
+  font-weight: 650;
+  font-size: 17px;
+  min-width: 120px;
+  text-align: center;
+}
+.meal-kcal {
+  font-weight: 500;
+  font-size: 14px;
+  margin-left: 6px;
+}
+.entries {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.entries li {
+  border-bottom: 1px solid var(--border);
+}
+.entry-row {
+  display: grid;
+  grid-template-columns: 1fr 36px;
+  align-items: center;
+}
+.entry {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 10px 2px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.entry:hover {
+  background: var(--surface-2);
+}
+.entry-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.entry-kcal {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.entry-grams {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.list-caption {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.food-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(46dvh, 420px);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.food-list:empty {
+  display: none;
+}
+.food-list.compact {
+  max-height: 220px;
+}
+.food-list li + li {
+  border-top: 1px solid var(--border);
+}
+.food-option {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.food-option:hover,
+.food-option:focus-visible {
+  background: var(--surface-2);
+}
+.food-name {
+  font-weight: 550;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.food-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+.template-row {
+  display: grid;
+  grid-template-columns: 1fr 36px;
+  align-items: center;
+}
+.amount-preview {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.amount-preview strong {
+  font-size: 18px;
+}
+.amount-preview span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.portion-row {
+  display: grid;
+  grid-template-columns: 1fr 110px 36px;
+  gap: 8px;
+  align-items: center;
+}
+.ingredient-name {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.field-row.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 420px) {
+  .field-row.four {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.field-hint.warn {
+  color: var(--warn);
+}
+
+/* ───────── Недельный график ───────── */
+.week-chart {
+  position: relative;
+  /* SVG масштабируется по ширине — ограничиваем, иначе на ПК подписи и столбцы становятся гигантскими */
+  max-width: 520px;
+  margin: 0 auto;
+}
+.week-chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+.chart-label {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.chart-label.is-selected {
+  fill: var(--text);
+  font-weight: 700;
+}
+.chart-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.chart-key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.key-bar {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--chart-bar);
+}
+.key-line {
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--text);
+  opacity: 0.55;
+  margin-left: 8px;
+}

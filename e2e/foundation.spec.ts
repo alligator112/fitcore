@@ -16,7 +16,7 @@ test.describe('Каркас приложения', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await onboard(page);
-    await expect(page.getByTestId('today-nutrition')).toBeVisible();
+    await expect(page.getByTestId('day-summary')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -42,7 +42,8 @@ test.describe('Каркас приложения', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button')).toHaveCount(6); // 5 действий + «Закрыть»
     await expect(dialog.getByRole('button', { name: /Вес/ })).toBeEnabled();
-    await expect(dialog.getByRole('button', { name: /Еда/ })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: /Еда/ })).toBeEnabled();
+    await expect(dialog.getByRole('button', { name: /Тренировка/ })).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
   });

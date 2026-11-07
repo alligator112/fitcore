@@ -136,6 +136,8 @@ export const FoodSchema = ownable.extend({
   fiber100: zNonNeg.max(100).nullable(),
   source: FoodSource,
   verified: z.boolean(),
+  /** Категория справочника (крупы, мясо…). null — свой продукт без категории. Добавлено в схеме v2. */
+  category: z.string().max(40).nullable().default(null),
 });
 
 export const FoodPortionSchema = baseEntity.extend({
@@ -178,6 +180,24 @@ export const MealItemSchema = baseEntity
   .refine((v) => (v.foodId === null) !== (v.recipeId === null), {
     message: 'Должен быть указан либо продукт, либо рецепт',
   });
+
+/** Шаблон приёма пищи: сохранённый набор продуктов («мой обычный завтрак»). Схема v2. */
+export const MealTemplateItemSchema = z.object({
+  foodId: zId.nullable(),
+  recipeId: zId.nullable(),
+  grams: zPositive,
+  nameSnapshot: z.string().min(1),
+  kcal: zNonNeg,
+  proteinG: zNonNeg,
+  fatG: zNonNeg,
+  carbsG: zNonNeg,
+});
+
+export const MealTemplateSchema = userScoped.extend({
+  name: z.string().trim().min(1).max(80),
+  mealType: MealType.nullable(),
+  items: z.array(MealTemplateItemSchema).min(1).max(100),
+});
 
 // ───────────────────────── Тренировки ─────────────────────────
 
@@ -381,6 +401,8 @@ export type Recipe = z.infer<typeof RecipeSchema>;
 export type RecipeIngredient = z.infer<typeof RecipeIngredientSchema>;
 export type Meal = z.infer<typeof MealSchema>;
 export type MealItem = z.infer<typeof MealItemSchema>;
+export type MealTemplate = z.infer<typeof MealTemplateSchema>;
+export type MealTemplateItem = z.infer<typeof MealTemplateItemSchema>;
 export type Exercise = z.infer<typeof ExerciseSchema>;
 export type Program = z.infer<typeof ProgramSchema>;
 export type ProgramDay = z.infer<typeof ProgramDaySchema>;

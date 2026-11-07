@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { Icon, type IconName } from '@/ui/icons';
 import { Sheet, StageBadge } from '@/ui/components';
 import { WeightSheet } from '@/modules/profile/sheets';
+import { AddFoodSheet } from '@/modules/nutrition/AddFoodSheet';
 import { useProfileState } from './hooks';
 import { useUserId } from './RequireUser';
 
@@ -14,11 +15,11 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/profile', label: 'Профиль', icon: 'profile' },
 ];
 
-type QuickAction = 'weight';
+type QuickAction = 'weight' | 'food';
 
 /** Действия кнопки «+». Неготовые показывают, на каком этапе появятся. */
 const QUICK_ADD: { label: string; icon: IconName; stage: number; action?: QuickAction }[] = [
-  { label: 'Еда', icon: 'food', stage: 3 },
+  { label: 'Еда', icon: 'food', stage: 3, action: 'food' },
   { label: 'Тренировка', icon: 'training', stage: 4 },
   { label: 'Вес', icon: 'scale', stage: 2, action: 'weight' },
   { label: 'Самочувствие', icon: 'heart', stage: 6 },
@@ -76,6 +77,7 @@ export function AppShell() {
         </div>
       </Sheet>
 
+      {state && <AddFoodSheet open={action === 'food'} onClose={() => setAction(null)} userId={userId} date={state.today} />}
       {state && (
         <WeightSheet
           open={action === 'weight'}

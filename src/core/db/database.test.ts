@@ -249,6 +249,7 @@ describe('экспорт и импорт', () => {
       fiber100: 2.7,
       source: 'seed',
       verified: true,
+      category: 'cereals',
     });
     await repos.users.softDelete(user.id); // удалённые тоже экспортируются
     await setMeta(db, 'currentUserId', user.id);

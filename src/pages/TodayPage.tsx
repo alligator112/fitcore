@@ -1,22 +1,27 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, MacroBar, PageHeader, ProgressRing, StageBadge } from '@/ui/components';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Button, Card, EmptyState, PageHeader, StageBadge } from '@/ui/components';
+import { nutritionService } from '@/app/services';
+import { DaySummary } from './NutritionPage';
+import { AddFoodSheet } from '@/modules/nutrition/AddFoodSheet';
 import { Icon } from '@/ui/icons';
 import { formatRuDate } from '@/core/time/dates';
 import { formatNumber } from '@/core/calc/units';
 import { useProfileState } from '@/app/hooks';
 import { useUserId } from '@/app/RequireUser';
-import { GOAL_LABEL } from '@/modules/profile/labels';
 import { WeightSheet } from '@/modules/profile/sheets';
 
-/** Главный экран: нормы из профиля, вес и тренд. Питание и тренировки подключатся на этапах 3–5. */
+/** Главный экран: питание за день против нормы, вес и тренд. Тренировки подключатся на этапах 4–5. */
 export function TodayPage() {
   const userId = useUserId();
   const state = useProfileState(userId);
   const [weightOpen, setWeightOpen] = useState(false);
+  const [foodOpen, setFoodOpen] = useState(false);
+  const day = useLiveQuery(async () => (state ? nutritionService.getDay(userId, state.today) : undefined), [userId, state?.today]);
   if (!state) return <PageHeader title="Сегодня" />;
 
-  const { today, target, weight, activeGoal, user } = state;
+  const { today, weight, user } = state;
   const dateLabel = formatRuDate(today);
   const rate = weight.weeklyRateKg;
 
@@ -25,28 +30,15 @@ export function TodayPage() {
       <PageHeader title={`Привет, ${user.displayName}`} subtitle={dateLabel[0]!.toUpperCase() + dateLabel.slice(1)} />
 
       <div className="grid">
-        <Card title="Питание" action={<StageBadge stage={3} />} className="span-2" testId="today-nutrition">
-          <div className="nutrition-row">
-            <ProgressRing
-              value={0}
-              max={target?.kcal ?? null}
-              label="0"
-              sublabel={target ? `из ${formatNumber(target.kcal)} ккал` : 'ккал'}
-            />
-            <div className="macros">
-              <MacroBar label="Белки" value={0} max={target?.proteinG ?? null} color="var(--protein)" />
-              <MacroBar label="Жиры" value={0} max={target?.fatG ?? null} color="var(--fat)" />
-              <MacroBar label="Углеводы" value={0} max={target?.carbsG ?? null} color="var(--carbs)" />
-            </div>
-          </div>
-          <p className="hint">
-            {activeGoal && `Цель: ${GOAL_LABEL[activeGoal.type].toLowerCase()}. `}
-            Дневник питания появится на этапе 3.{' '}
-            <Link to="/profile" className="link">
-              Как посчитана норма
-            </Link>
-          </p>
-        </Card>
+        {day && <DaySummary day={day} compact />}
+        <div className="span-2 btn-row tight">
+          <Button icon="plus" onClick={() => setFoodOpen(true)}>
+            Добавить еду
+          </Button>
+          <Link to="/nutrition" className="btn btn-ghost">
+            Дневник питания
+          </Link>
+        </div>
 
         <Card title="Тренировка дня" action={<StageBadge stage={5} />} testId="today-workout">
           <div className="row-muted">
@@ -99,6 +91,7 @@ export function TodayPage() {
         </Card>
       </div>
 
+      <AddFoodSheet open={foodOpen} onClose={() => setFoodOpen(false)} userId={userId} date={today} />
       <WeightSheet open={weightOpen} onClose={() => setWeightOpen(false)} userId={userId} lastKg={weight.latest?.value ?? null} today={today} />
     </>
   );

@@ -18,20 +18,6 @@ function Planned({ title, icon, stage, features }: { title: string; icon: IconNa
   );
 }
 
-export const NutritionPage = () => (
-  <Planned
-    title="Питание"
-    icon="food"
-    stage={3}
-    features={[
-      'Дневник по приёмам пищи: завтрак, обед, ужин, перекусы',
-      'База из ~500 продуктов, свои продукты и рецепты',
-      'Недавние продукты, «повторить вчера», шаблоны',
-      'КБЖУ за день и статистика за неделю',
-    ]}
-  />
-);
-
 export const TrainingPage = () => (
   <Planned
     title="Тренировки"

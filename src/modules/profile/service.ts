@@ -153,6 +153,18 @@ export class ProfileService {
     };
   }
 
+  /** Норма, действовавшая в указанный день (для дневника питания за любую дату). */
+  async getTargetOn(userId: string, date: LocalDate): Promise<NutritionTarget | null> {
+    const targets = await this.repos.nutritionTargets.where('userId', userId);
+    return targets.filter((t) => t.effectiveFrom <= date).sort(byEffectiveDesc)[0] ?? null;
+  }
+
+  /** «Сегодня» в часовом поясе пользователя. */
+  async todayFor(userId: string): Promise<LocalDate> {
+    const user = await this.repos.users.get(userId);
+    return this.today(user?.timezone);
+  }
+
   private async requireState(userId: string): Promise<ProfileState> {
     const s = await this.getState(userId);
     if (!s) throw new Error('Профиль не найден');
