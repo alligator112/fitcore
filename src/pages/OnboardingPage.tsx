@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import { profileService } from '@/app/services';
 import { useCurrentUserId } from '@/app/hooks';
 import { ImportControl } from '@/app/DataCard';
+import { LOGO_URL } from '@/app/env';
 import type { ActivityLevel, Equipment, ExperienceLevel, GoalType, Sex, TrainingLocation } from '@/core/db/schemas';
 import { defaultTimeZone } from '@/core/time/dates';
 import { formatNumber } from '@/core/calc/units';
@@ -159,7 +160,7 @@ export function OnboardingPage() {
   if (step === -1) {
     return (
       <div className="onb onb-welcome">
-        <img src="/icon.svg" alt="" width={72} height={72} />
+        <img src={LOGO_URL} alt="" width={72} height={72} />
         <h1>FitCore</h1>
         <p className="muted">
           Питание, тренировки и прогресс в одном месте. Ответьте на несколько вопросов — рассчитаем вашу норму и подберём

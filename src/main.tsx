@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { IS_ARTIFACT } from './app/env';
 import { AppShell } from './app/AppShell';
 import { RequireUser } from './app/RequireUser';
 import { TodayPage } from './pages/TodayPage';
@@ -12,7 +13,10 @@ import { NutritionPage } from './pages/NutritionPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { initTheme } from './ui/theme';
-import { ready } from './app/services';
+import { db, ready } from './app/services';
+
+// В артефакте адрес страницы менять нельзя — переходы между разделами живут в памяти.
+const Router = IS_ARTIFACT ? MemoryRouter : BrowserRouter;
 import './ui/styles.css';
 import './ui/nutrition.css';
 import './ui/training.css';
@@ -21,9 +25,20 @@ initTheme();
 
 // Справочники (продукты, упражнения) загружаются при первом запуске до показа интерфейса:
 // иначе первая запись пользователя ждала бы окончания загрузки (найдено на этапе 4).
-void ready.then(() => createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')!;
+
+// Хранилище браузера может быть недоступно (приватный режим, запрет сайта) — сообщаем, а не висим на «Загрузке».
+void db
+  .open()
+  .catch(() => {
+    root.innerHTML =
+      '<div style="max-width:420px;margin:15vh auto;padding:0 16px;font-family:system-ui,sans-serif;line-height:1.5"><h1 style="font-size:22px">Хранилище недоступно</h1><p>FitCore хранит данные в браузере, а он сейчас это запрещает. Откройте страницу в обычном (не приватном) окне или разрешите сайту хранить данные.</p></div>';
+    throw new Error('storage unavailable');
+  })
+  .then(() => ready)
+  .then(() => createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
+    <Router>
       <Routes>
         <Route path="onboarding" element={<OnboardingPage />} />
         <Route
@@ -43,6 +58,7 @@ void ready.then(() => createRoot(document.getElementById('root')!).render(
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
-    </BrowserRouter>
+    </Router>
   </StrictMode>,
-));
+))
+  .catch(() => undefined);

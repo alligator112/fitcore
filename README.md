@@ -32,6 +32,7 @@ npm run dev
 | `npm run test:e2e` | Сценарии в настоящем браузере (Edge): на ПК и в мобильном размере, включая офлайн |
 | `npm run typecheck` | Проверка типов TypeScript |
 | `npm run build` | Production-сборка в `dist/` |
+| `npm run build:artifact` | Сборка одним файлом для ссылки (артефакт claude.ai) → `dist-artifact/fitcore.html` |
 
 ## Структура кода
 

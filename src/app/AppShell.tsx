@@ -6,6 +6,7 @@ import { WeightSheet } from '@/modules/profile/sheets';
 import { AddFoodSheet } from '@/modules/nutrition/AddFoodSheet';
 import { RestTimerBar, RestTimerProvider } from '@/modules/training/RestTimer';
 import { trainingService } from './services';
+import { LOGO_URL } from './env';
 import { useProfileState } from './hooks';
 import { useUserId } from './RequireUser';
 
@@ -40,7 +41,7 @@ export function AppShell() {
     <div className="shell">
       <nav className="nav" aria-label="Основные разделы">
         <div className="nav-brand">
-          <img src="/icon.svg" alt="" width={32} height={32} />
+          <img src={LOGO_URL} alt="" width={32} height={32} />
           <span>FitCore</span>
         </div>
         {NAV.map((item) => (

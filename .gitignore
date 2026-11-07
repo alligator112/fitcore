@@ -1,6 +1,7 @@
 node_modules
 dist
 dev-dist
+dist-artifact
 test-results
 playwright-report
 *.log

@@ -4,16 +4,19 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // Явно IPv4: иначе на Windows сервер может слушать только ::1 и браузер не подключится.
   server: { host: '127.0.0.1' },
   preview: { host: '127.0.0.1' },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // Сборка для публикации ссылкой: относительные пути, без service worker, один JS-файл
+  base: mode === 'artifact' ? './' : '/',
+  build: mode === 'artifact' ? { outDir: 'dist-artifact', assetsInlineLimit: 100_000_000, cssCodeSplit: false, modulePreload: false } : undefined,
   plugins: [
     react(),
-    VitePWA({
+    mode === 'artifact' ? null : VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
@@ -41,4 +44,4 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     setupFiles: ['./src/test/setup.ts'],
   },
-});
+}));

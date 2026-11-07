@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useDbQuery } from '@/app/useDbQuery';
 import { bus, db, seedReference } from './services';
+import { IS_ARTIFACT } from './env';
 import { exportAll, importAll, tableStats, wipeAll } from '@/core/db/backup';
 import { recentActivity } from '@/core/db/meta';
 import { toLocalDate } from '@/core/time/dates';
@@ -120,8 +121,21 @@ export function DataCard() {
   const [exported, setExported] = useState(false);
   const total = stats ? Object.values(stats).reduce((a, b) => a + b, 0) : 0;
 
+  const [copyText, setCopyText] = useState<string | null>(null);
+
   async function handleExport() {
     const backup = await exportAll(db);
+    if (IS_ARTIFACT) {
+      // по ссылке браузер не даёт скачивать файлы — отдаём копию через буфер обмена
+      const text = JSON.stringify(backup);
+      try {
+        await navigator.clipboard.writeText(text);
+        setExported(true);
+      } catch {
+        setCopyText(text);
+      }
+      return;
+    }
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -140,14 +154,22 @@ export function DataCard() {
       </p>
       <div className="btn-row">
         <Button icon="download" onClick={handleExport}>
-          Экспорт в JSON
+          {IS_ARTIFACT ? 'Скопировать резервную копию' : 'Экспорт в JSON'}
         </Button>
         <ImportControl />
       </div>
       {exported && (
         <p className="msg msg-ok" role="status">
-          Резервная копия сохранена.
+          {IS_ARTIFACT ? 'Копия в буфере обмена — вставьте её в текстовый файл и сохраните с расширением .json.' : 'Резервная копия сохранена.'}
         </p>
+      )}
+      {copyText && (
+        <div className="field">
+          <label htmlFor="backup-text" className="field-label">
+            Скопируйте текст вручную и сохраните в файл .json
+          </label>
+          <textarea id="backup-text" className="input mono" rows={4} readOnly value={copyText} onFocus={(e) => e.currentTarget.select()} />
+        </div>
       )}
 
       <details className="details">
