@@ -115,6 +115,7 @@ erDiagram
 | kcal100, protein100, fat100, carbs100, fiber100 | number | на 100 г |
 | source | enum | `seed` / `user` / `import` / `ai` |
 | verified | bool | проверенный продукт |
+| category | string? | категория справочника (крупы, мясо…), схема v2 |
 
 **FoodPortions** — `foodId`, `name` («1 шт», «1 ст. л.»), `grams`.
 
@@ -137,6 +138,10 @@ erDiagram
 | grams | number | |
 | kcal, proteinG, fatG, carbsG | number | **снимок** на момент записи |
 | nameSnapshot | string | название на момент записи |
+
+**MealTemplates** (схема v2) — шаблон приёма пищи («мой обычный завтрак»): `userId`, `name`, `mealType?`, `items[]` — снимки продуктов (foodId/recipeId, граммы, КБЖУ).
+
+> Миграции: схема v1 заморожена в `database.ts`; v2 добавила `foods.category` и таблицу `mealTemplates`. Реестр `tables.ts` всегда описывает последнюю версию, тест проверяет их совпадение.
 
 ### 3.3. Тренировки
 
