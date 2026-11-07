@@ -43,7 +43,8 @@ test.describe('Каркас приложения', () => {
     await expect(dialog.getByRole('button')).toHaveCount(6); // 5 действий + «Закрыть»
     await expect(dialog.getByRole('button', { name: /Вес/ })).toBeEnabled();
     await expect(dialog.getByRole('button', { name: /Еда/ })).toBeEnabled();
-    await expect(dialog.getByRole('button', { name: /Тренировка/ })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: /Тренировка/ })).toBeEnabled();
+    await expect(dialog.getByRole('button', { name: /Самочувствие/ })).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
   });

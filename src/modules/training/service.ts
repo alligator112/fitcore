@@ -1,0 +1,528 @@
+/**
+ * Модуль «Тренировки» (журнал). Владелец exercises, workoutSessions, workoutExercises, workoutSets, personalRecords.
+ * Программы и прогрессия — этап 5 (тот же модуль).
+ */
+import type { EventBus } from '@/core/events/bus';
+import { atomic } from '@/core/db/atomic';
+import type { FitDB } from '@/core/db/database';
+import type { Repositories } from '@/core/db/repository';
+import type { Exercise, PersonalRecord, WorkoutExercise, WorkoutSession, WorkoutSet } from '@/core/db/schemas';
+import { bestE1RM, isWorkingSet, volumeKg, workingSetsCount } from '@/core/calc/strength';
+import { matchScore } from '@/core/text';
+import type { LocalDate } from '@/core/time/dates';
+import { currentRecords, recordTimeline, type RecordPoint, type SessionSets } from './records';
+
+export class TrainingError extends Error {}
+
+export interface TrainingDeps {
+  today(userId: string): Promise<LocalDate>;
+  now?: () => Date;
+}
+
+export interface PreviousPerformance {
+  date: LocalDate;
+  sets: WorkoutSet[];
+}
+
+export interface ExerciseBlock {
+  we: WorkoutExercise;
+  exercise: Exercise;
+  sets: WorkoutSet[];
+  previous: PreviousPerformance | null;
+}
+
+export interface WorkoutView {
+  session: WorkoutSession;
+  blocks: ExerciseBlock[];
+  volumeKg: number;
+  workingSets: number;
+}
+
+export interface NewRecord {
+  exerciseId: string;
+  exerciseName: string;
+  recordType: RecordPoint['recordType'];
+  value: number;
+  previous: number | null;
+}
+
+export interface WorkoutSummary {
+  sessionId: string;
+  durationSec: number;
+  volumeKg: number;
+  workingSets: number;
+  exercises: number;
+  newRecords: NewRecord[];
+  comparisons: { exerciseName: string; bestE1rm: number | null; prevBestE1rm: number | null }[];
+}
+
+export interface SetPatch {
+  weightKg?: number | null;
+  reps?: number | null;
+  rpe?: number | null;
+  durationSec?: number | null;
+  distanceM?: number | null;
+  setType?: WorkoutSet['setType'];
+  completed?: boolean;
+}
+
+export interface ExerciseInput {
+  name: string;
+  primaryMuscle: Exercise['primaryMuscle'];
+  equipment: Exercise['equipment'];
+  trackingType: Exercise['trackingType'];
+}
+
+const ACTIVE_STATUSES = new Set(['in_progress', 'completed']);
+
+export class TrainingService {
+  private now: () => Date;
+
+  constructor(
+    private db: FitDB,
+    private repos: Repositories,
+    private bus: EventBus,
+    private deps: TrainingDeps,
+  ) {
+    this.now = deps.now ?? (() => new Date());
+  }
+
+  // ───────────────────────── Каталог ─────────────────────────
+
+  private visible(e: Exercise, userId: string) {
+    return !e.deletedAt && (e.ownerUserId === null || e.ownerUserId === userId);
+  }
+
+  async listExercises(userId: string, f: { query?: string; muscles?: string[]; equipment?: string[] } = {}): Promise<Exercise[]> {
+    const all = await this.db.exercises.filter((e) => this.visible(e, userId)).toArray();
+    let rows = all.filter(
+      (e) =>
+        (!f.muscles?.length || f.muscles.includes(e.primaryMuscle)) &&
+        (!f.equipment?.length || f.equipment.includes(e.equipment)),
+    );
+    if (f.query?.trim()) {
+      const scored = rows.map((e) => ({ e, s: matchScore(e.name, f.query!) })).filter((x) => x.s !== null);
+      return scored.sort((a, b) => b.s! - a.s!).map((x) => x.e);
+    }
+    rows = rows.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    return rows;
+  }
+
+  async getExercise(userId: string, id: string): Promise<Exercise> {
+    const e = await this.db.exercises.get(id);
+    if (!e || !this.visible(e, userId)) throw new TrainingError('Упражнение не найдено');
+    return e;
+  }
+
+  async alternatives(userId: string, id: string): Promise<Exercise[]> {
+    const e = await this.getExercise(userId, id);
+    const listed = (await this.db.exercises.bulkGet(e.alternatives)).filter((x): x is Exercise => Boolean(x && this.visible(x, userId)));
+    const own = (await this.db.exercises.filter((x) => x.ownerUserId === userId && !x.deletedAt && x.primaryMuscle === e.primaryMuscle && x.id !== e.id).toArray());
+    return [...own, ...listed];
+  }
+
+  async createExercise(userId: string, input: ExerciseInput): Promise<Exercise> {
+    if (!input.name.trim()) throw new TrainingError('Введите название упражнения');
+    return this.repos.exercises.create({
+      ownerUserId: userId,
+      name: input.name.trim(),
+      primaryMuscle: input.primaryMuscle,
+      secondaryMuscles: [],
+      equipment: input.equipment,
+      mechanic: 'compound',
+      movementPattern: input.trackingType === 'distance_time' ? 'cardio' : 'isolation',
+      trackingType: input.trackingType,
+      difficulty: 'beginner',
+      instructions: '',
+      alternatives: [],
+    });
+  }
+
+  async deleteExercise(userId: string, id: string): Promise<void> {
+    const e = await this.repos.exercises.get(id);
+    if (!e || e.ownerUserId !== userId) throw new TrainingError('Можно удалять только свои упражнения');
+    await this.repos.exercises.softDelete(id);
+  }
+
+  // ───────────────────────── Сессии ─────────────────────────
+
+  async active(userId: string): Promise<WorkoutSession | null> {
+    const rows = await this.repos.workoutSessions.where('[userId+status]', [userId, 'in_progress']);
+    return rows.sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null;
+  }
+
+  /** Начать тренировку. Если уже идёт — вернуть её (одновременно только одна). */
+  async start(userId: string): Promise<WorkoutSession> {
+    const existing = await this.active(userId);
+    if (existing) return existing;
+    const localDate = await this.deps.today(userId);
+    const session = await this.repos.workoutSessions.create({
+      userId,
+      userProgramId: null,
+      programDayId: null,
+      localDate,
+      startedAt: this.now().toISOString(),
+      endedAt: null,
+      status: 'in_progress',
+      sessionRpe: null,
+      note: null,
+    });
+    await this.bus.publish('WorkoutStarted', { sessionId: session.id }, { userId, localDate });
+    return session;
+  }
+
+  private async ownedSession(userId: string, sessionId: string): Promise<WorkoutSession> {
+    const s = await this.repos.workoutSessions.get(sessionId);
+    if (!s || s.userId !== userId) throw new TrainingError('Тренировка не найдена');
+    return s;
+  }
+
+  private async blocksOf(sessionId: string): Promise<{ we: WorkoutExercise; sets: WorkoutSet[] }[]> {
+    const wes = (await this.repos.workoutExercises.where('sessionId', sessionId)).sort((a, b) => a.order - b.order);
+    const sets = wes.length ? await this.db.workoutSets.where('workoutExerciseId').anyOf(wes.map((w) => w.id)).filter((s) => !s.deletedAt).toArray() : [];
+    return wes.map((we) => ({ we, sets: sets.filter((s) => s.workoutExerciseId === we.id).sort((a, b) => a.setIndex - b.setIndex) }));
+  }
+
+  /** Все выполненные тренировки пользователя с этим упражнением (кроме excludeSessionId). */
+  private async exerciseSessions(userId: string, exerciseId: string, excludeSessionId?: string): Promise<{ session: WorkoutSession; sets: WorkoutSet[] }[]> {
+    const wes = await this.repos.workoutExercises.where('exerciseId', exerciseId);
+    const sessions = await this.db.workoutSessions.bulkGet([...new Set(wes.map((w) => w.sessionId))]);
+    const okSessions = new Map(
+      sessions
+        .filter((s): s is WorkoutSession => Boolean(s && !s.deletedAt && s.userId === userId && s.status === 'completed' && s.id !== excludeSessionId))
+        .map((s) => [s.id, s]),
+    );
+    const relevant = wes.filter((w) => okSessions.has(w.sessionId));
+    const sets = relevant.length ? await this.db.workoutSets.where('workoutExerciseId').anyOf(relevant.map((w) => w.id)).filter((s) => !s.deletedAt).toArray() : [];
+    const bySession = new Map<string, WorkoutSet[]>();
+    for (const w of relevant) {
+      const own = sets.filter((s) => s.workoutExerciseId === w.id).sort((a, b) => a.setIndex - b.setIndex);
+      bySession.set(w.sessionId, [...(bySession.get(w.sessionId) ?? []), ...own]);
+    }
+    return [...bySession.entries()]
+      .map(([id, s]) => ({ session: okSessions.get(id)!, sets: s }))
+      .sort((a, b) => b.session.startedAt.localeCompare(a.session.startedAt));
+  }
+
+  async previousPerformance(userId: string, exerciseId: string, beforeSession?: WorkoutSession): Promise<PreviousPerformance | null> {
+    const list = await this.exerciseSessions(userId, exerciseId, beforeSession?.id);
+    const prev = list.find((x) => !beforeSession || x.session.startedAt < beforeSession.startedAt);
+    if (!prev) return null;
+    return { date: prev.session.localDate, sets: prev.sets.filter(isWorkingSet) };
+  }
+
+  async getWorkout(userId: string, sessionId: string): Promise<WorkoutView> {
+    const session = await this.ownedSession(userId, sessionId);
+    const raw = await this.blocksOf(sessionId);
+    const exercises = await this.db.exercises.bulkGet(raw.map((b) => b.we.exerciseId));
+    const blocks: ExerciseBlock[] = [];
+    for (let i = 0; i < raw.length; i++) {
+      const ex = exercises[i];
+      if (!ex) continue;
+      blocks.push({ ...raw[i]!, exercise: ex, previous: await this.previousPerformance(userId, ex.id, session) });
+    }
+    const allSets = blocks.flatMap((b) => (b.exercise.trackingType === 'weight_reps' ? b.sets : []));
+    return {
+      session,
+      blocks,
+      volumeKg: volumeKg(allSets),
+      workingSets: workingSetsCount(blocks.flatMap((b) => b.sets)),
+    };
+  }
+
+  // ───────────────────────── Упражнения и подходы ─────────────────────────
+
+  /** Добавить упражнение. Подходы предзаполняются прошлым результатом — останется отметить выполнение. */
+  async addExercise(userId: string, sessionId: string, exerciseId: string): Promise<WorkoutExercise> {
+    const session = await this.ownedSession(userId, sessionId);
+    await this.getExercise(userId, exerciseId);
+    const prev = await this.previousPerformance(userId, exerciseId, session);
+    return atomic(this.db, this.bus, async () => {
+      const existing = await this.repos.workoutExercises.where('sessionId', sessionId);
+      const we = await this.repos.workoutExercises.create({
+        sessionId,
+        exerciseId,
+        programExerciseId: null,
+        order: existing.reduce((m, w) => Math.max(m, w.order + 1), 0),
+        note: null,
+      });
+      const templates = prev?.sets.length ? prev.sets : [null];
+      for (let i = 0; i < templates.length; i++) {
+        const t = templates[i];
+        await this.repos.workoutSets.create({
+          workoutExerciseId: we.id,
+          setIndex: i,
+          setType: 'working',
+          weightKg: t?.weightKg ?? null,
+          reps: t?.reps ?? null,
+          rpe: null,
+          rir: null,
+          durationSec: t?.durationSec ?? null,
+          distanceM: t?.distanceM ?? null,
+          completed: false,
+        });
+      }
+      return we;
+    });
+  }
+
+  private async ownedWe(userId: string, weId: string): Promise<{ we: WorkoutExercise; session: WorkoutSession }> {
+    const we = await this.repos.workoutExercises.get(weId);
+    if (!we) throw new TrainingError('Упражнение не найдено в тренировке');
+    return { we, session: await this.ownedSession(userId, we.sessionId) };
+  }
+
+  async addSet(userId: string, weId: string): Promise<WorkoutSet> {
+    await this.ownedWe(userId, weId);
+    const sets = (await this.repos.workoutSets.where('workoutExerciseId', weId)).sort((a, b) => a.setIndex - b.setIndex);
+    const last = sets.at(-1);
+    return this.repos.workoutSets.create({
+      workoutExerciseId: weId,
+      setIndex: (last?.setIndex ?? -1) + 1,
+      setType: 'working',
+      weightKg: last?.weightKg ?? null,
+      reps: last?.reps ?? null,
+      rpe: null,
+      rir: null,
+      durationSec: last?.durationSec ?? null,
+      distanceM: last?.distanceM ?? null,
+      completed: false,
+    });
+  }
+
+  private async ownedSet(userId: string, setId: string) {
+    const set = await this.repos.workoutSets.get(setId);
+    if (!set) throw new TrainingError('Подход не найден');
+    const { we, session } = await this.ownedWe(userId, set.workoutExerciseId);
+    const exercise = await this.db.exercises.get(we.exerciseId);
+    return { set, we, session, exercise: exercise! };
+  }
+
+  async updateSet(userId: string, setId: string, patch: SetPatch): Promise<WorkoutSet> {
+    const { set, we, session, exercise } = await this.ownedSet(userId, setId);
+    const next = { ...set, ...patch };
+    validateSetValues(next);
+    if (next.completed) requireForCompletion(next, exercise.trackingType);
+    const updated = await this.repos.workoutSets.update(setId, patch);
+    if (session.status === 'completed') await this.recomputeRecords(userId, we.exerciseId);
+    return updated;
+  }
+
+  async removeSet(userId: string, setId: string): Promise<void> {
+    const { we, session } = await this.ownedSet(userId, setId);
+    await this.repos.workoutSets.softDelete(setId);
+    if (session.status === 'completed') await this.recomputeRecords(userId, we.exerciseId);
+  }
+
+  async removeExercise(userId: string, weId: string): Promise<void> {
+    const { we, session } = await this.ownedWe(userId, weId);
+    await atomic(this.db, this.bus, async () => {
+      for (const s of await this.repos.workoutSets.where('workoutExerciseId', weId)) await this.repos.workoutSets.softDelete(s.id);
+      await this.repos.workoutExercises.softDelete(weId);
+    });
+    if (session.status === 'completed') await this.recomputeRecords(userId, we.exerciseId);
+  }
+
+  /** Заменить упражнение (например, тренажёр занят). Подходы сохраняются. */
+  async replaceExercise(userId: string, weId: string, exerciseId: string): Promise<void> {
+    const { we, session } = await this.ownedWe(userId, weId);
+    await this.getExercise(userId, exerciseId);
+    await this.repos.workoutExercises.update(weId, { exerciseId });
+    if (session.status === 'completed') {
+      await this.recomputeRecords(userId, we.exerciseId);
+      await this.recomputeRecords(userId, exerciseId);
+    }
+  }
+
+  // ───────────────────────── Завершение ─────────────────────────
+
+  async finish(userId: string, sessionId: string, extra: { sessionRpe?: number | null; note?: string | null } = {}): Promise<WorkoutSummary> {
+    const session = await this.ownedSession(userId, sessionId);
+    if (session.status !== 'in_progress') throw new TrainingError('Тренировка уже завершена');
+    const view = await this.getWorkout(userId, sessionId);
+    const done = view.blocks.flatMap((b) => b.sets).filter((s) => s.completed);
+    if (!done.length) throw new TrainingError('Отметьте хотя бы один выполненный подход или отмените тренировку');
+    if (extra.sessionRpe != null && !(Number.isInteger(extra.sessionRpe) && extra.sessionRpe >= 1 && extra.sessionRpe <= 10)) {
+      throw new TrainingError('Оценка тяжести — от 1 до 10');
+    }
+
+    // рекорды до этой тренировки — для сравнения в итогах
+    const before = new Map<string, ReturnType<typeof currentRecords>>();
+    for (const b of view.blocks) before.set(b.exercise.id, currentRecords(await this.timelineFor(userId, b.exercise)));
+
+    const endedAt = this.now().toISOString();
+    await atomic(this.db, this.bus, async () => {
+      // невыполненные подходы и упражнения без подходов убираем
+      for (const b of view.blocks) {
+        const pending = b.sets.filter((s) => !s.completed);
+        for (const s of pending) await this.repos.workoutSets.softDelete(s.id);
+        if (pending.length === b.sets.length) await this.repos.workoutExercises.softDelete(b.we.id);
+      }
+      await this.repos.workoutSessions.update(sessionId, {
+        status: 'completed',
+        endedAt,
+        sessionRpe: extra.sessionRpe ?? null,
+        note: extra.note?.trim() || null,
+      });
+    });
+
+    const finalView = await this.getWorkout(userId, sessionId);
+    const newRecords: NewRecord[] = [];
+    for (const b of finalView.blocks) {
+      const timeline = await this.recomputeRecords(userId, b.exercise.id);
+      for (const p of timeline.filter((t) => t.sessionId === sessionId)) {
+        const prev = before.get(b.exercise.id)?.[p.recordType]?.value ?? null;
+        // первая тренировка с упражнением — это точка отсчёта, а не рекорд
+        if (prev === null) continue;
+        newRecords.push({ exerciseId: b.exercise.id, exerciseName: b.exercise.name, recordType: p.recordType, value: p.value, previous: prev });
+      }
+    }
+
+    await this.bus.publish('WorkoutCompleted', { sessionId, totalVolumeKg: finalView.volumeKg, setsCount: finalView.workingSets }, { userId, localDate: session.localDate });
+    for (const r of newRecords) await this.bus.publish('PRAchieved', { recordId: sessionId, exerciseId: r.exerciseId }, { userId, localDate: session.localDate });
+
+    return {
+      sessionId,
+      durationSec: Math.round((Date.parse(endedAt) - Date.parse(session.startedAt)) / 1000),
+      volumeKg: finalView.volumeKg,
+      workingSets: finalView.workingSets,
+      exercises: finalView.blocks.length,
+      newRecords,
+      comparisons: finalView.blocks
+        .filter((b) => b.exercise.trackingType === 'weight_reps')
+        .map((b) => ({ exerciseName: b.exercise.name, bestE1rm: bestE1RM(b.sets), prevBestE1rm: b.previous ? bestE1RM(b.previous.sets) : null })),
+    };
+  }
+
+  /** Отменить незавершённую тренировку: всё помечается удалённым. */
+  async discard(userId: string, sessionId: string): Promise<void> {
+    const session = await this.ownedSession(userId, sessionId);
+    if (session.status !== 'in_progress') throw new TrainingError('Завершённую тренировку удаляйте из истории');
+    await this.softDeleteSession(sessionId, 'abandoned');
+  }
+
+  /** Удалить тренировку из истории; рекорды пересчитываются. */
+  async deleteWorkout(userId: string, sessionId: string): Promise<void> {
+    await this.ownedSession(userId, sessionId);
+    const blocks = await this.blocksOf(sessionId);
+    await this.softDeleteSession(sessionId, null);
+    for (const id of new Set(blocks.map((b) => b.we.exerciseId))) await this.recomputeRecords(userId, id);
+  }
+
+  private async softDeleteSession(sessionId: string, status: 'abandoned' | null) {
+    const blocks = await this.blocksOf(sessionId);
+    await atomic(this.db, this.bus, async () => {
+      for (const b of blocks) {
+        for (const s of b.sets) await this.repos.workoutSets.softDelete(s.id);
+        await this.repos.workoutExercises.softDelete(b.we.id);
+      }
+      if (status) await this.repos.workoutSessions.update(sessionId, { status, endedAt: this.now().toISOString() });
+      await this.repos.workoutSessions.softDelete(sessionId);
+    });
+  }
+
+  // ───────────────────────── Рекорды и история ─────────────────────────
+
+  private async timelineFor(userId: string, exercise: Exercise): Promise<RecordPoint[]> {
+    const list = await this.exerciseSessions(userId, exercise.id);
+    const sessions: SessionSets[] = list.map((x) => ({ sessionId: x.session.id, achievedAt: x.session.startedAt, sets: x.sets }));
+    return recordTimeline(sessions, exercise.trackingType);
+  }
+
+  /** Пересобирает таблицу рекордов упражнения из истории (производные данные). */
+  async recomputeRecords(userId: string, exerciseId: string): Promise<RecordPoint[]> {
+    const exercise = await this.db.exercises.get(exerciseId);
+    if (!exercise) return [];
+    const timeline = await this.timelineFor(userId, exercise);
+    await atomic(this.db, this.bus, async () => {
+      const old = await this.repos.personalRecords.where('[userId+exerciseId]', [userId, exerciseId]);
+      for (const r of old) await this.repos.personalRecords.softDelete(r.id);
+      for (const p of timeline) {
+        await this.repos.personalRecords.create({ userId, exerciseId, recordType: p.recordType, value: p.value, achievedAt: p.achievedAt, workoutSetId: p.workoutSetId });
+      }
+    });
+    return timeline;
+  }
+
+  async exerciseHistory(userId: string, exerciseId: string) {
+    const exercise = await this.getExercise(userId, exerciseId);
+    const list = await this.exerciseSessions(userId, exerciseId);
+    const timeline = await this.timelineFor(userId, exercise);
+    return {
+      exercise,
+      sessions: list.map((x) => {
+        const working = x.sets.filter(isWorkingSet);
+        return { sessionId: x.session.id, date: x.session.localDate, sets: working, bestE1rm: bestE1RM(working), volumeKg: volumeKg(working) };
+      }),
+      timeline,
+      current: currentRecords(timeline),
+    };
+  }
+
+  /** Текущие рекорды по всем упражнениям (из производной таблицы). */
+  async records(userId: string): Promise<{ exercise: Exercise; records: Partial<Record<string, PersonalRecord>> }[]> {
+    const rows = await this.repos.personalRecords.where('userId', userId);
+    const byExercise = new Map<string, Partial<Record<string, PersonalRecord>>>();
+    for (const r of rows.sort((a, b) => a.achievedAt.localeCompare(b.achievedAt) || a.value - b.value)) {
+      const cur = byExercise.get(r.exerciseId) ?? {};
+      cur[r.recordType] = r;
+      byExercise.set(r.exerciseId, cur);
+    }
+    const exercises = await this.db.exercises.bulkGet([...byExercise.keys()]);
+    return exercises
+      .filter((e): e is Exercise => Boolean(e))
+      .map((e) => ({ exercise: e, records: byExercise.get(e.id)! }))
+      .sort((a, b) => a.exercise.name.localeCompare(b.exercise.name, 'ru'));
+  }
+
+  async history(userId: string, limit = 50) {
+    const sessions = (await this.repos.workoutSessions.where('userId', userId))
+      .filter((s) => s.status === 'completed')
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+      .slice(0, limit);
+    return Promise.all(
+      sessions.map(async (s) => {
+        const v = await this.getWorkout(userId, s.id);
+        return {
+          session: s,
+          exercises: v.blocks.map((b) => b.exercise.name),
+          workingSets: v.workingSets,
+          volumeKg: v.volumeKg,
+          durationSec: s.endedAt ? Math.round((Date.parse(s.endedAt) - Date.parse(s.startedAt)) / 1000) : 0,
+        };
+      }),
+    );
+  }
+
+  /** Был ли день тренировочным: есть начатая или завершённая тренировка. Используется питанием. */
+  async isTrainingDay(userId: string, date: LocalDate): Promise<boolean> {
+    const rows = await this.repos.workoutSessions.where('[userId+localDate]', [userId, date]);
+    return rows.some((s) => ACTIVE_STATUSES.has(s.status));
+  }
+
+  async sessionsOn(userId: string, date: LocalDate): Promise<WorkoutSession[]> {
+    return (await this.repos.workoutSessions.where('[userId+localDate]', [userId, date])).filter((s) => ACTIVE_STATUSES.has(s.status));
+  }
+}
+
+function validateSetValues(s: Pick<WorkoutSet, 'weightKg' | 'reps' | 'rpe' | 'durationSec' | 'distanceM'>) {
+  if (s.weightKg != null && !(Number.isFinite(s.weightKg) && s.weightKg >= 0 && s.weightKg <= 1000)) throw new TrainingError('Вес — от 0 до 1000 кг');
+  if (s.reps != null && !(Number.isInteger(s.reps) && s.reps >= 0 && s.reps <= 1000)) throw new TrainingError('Повторы — целое число от 0 до 1000');
+  if (s.rpe != null && !(s.rpe >= 1 && s.rpe <= 10)) throw new TrainingError('RPE — от 1 до 10');
+  if (s.durationSec != null && !(s.durationSec >= 0 && s.durationSec <= 24 * 3600)) throw new TrainingError('Некорректное время');
+  if (s.distanceM != null && !(s.distanceM >= 0 && s.distanceM <= 500_000)) throw new TrainingError('Некорректная дистанция');
+}
+
+function requireForCompletion(s: Pick<WorkoutSet, 'weightKg' | 'reps' | 'durationSec' | 'distanceM'>, tracking: string) {
+  if (tracking === 'weight_reps') {
+    if (s.weightKg == null) throw new TrainingError('Укажите вес (0 — если без веса)');
+    if (!(s.reps && s.reps >= 1)) throw new TrainingError('Укажите количество повторов');
+  } else if (tracking === 'reps') {
+    if (!(s.reps && s.reps >= 1)) throw new TrainingError('Укажите количество повторов');
+  } else if (tracking === 'time') {
+    if (!(s.durationSec && s.durationSec > 0)) throw new TrainingError('Укажите время');
+  } else if (!(s.distanceM && s.distanceM > 0) && !(s.durationSec && s.durationSec > 0)) {
+    throw new TrainingError('Укажите дистанцию или время');
+  }
+}
+

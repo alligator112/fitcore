@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useDbQuery } from '@/app/useDbQuery';
 import { Button, Card, EmptyState, PageHeader, StageBadge } from '@/ui/components';
 import { nutritionService } from '@/app/services';
 import { DaySummary } from './NutritionPage';
 import { AddFoodSheet } from '@/modules/nutrition/AddFoodSheet';
+import { trainingService } from '@/app/services';
+import { StartWorkoutButton } from './TrainingPage';
+import { formatNumber as fmt } from '@/core/calc/units';
 import { Icon } from '@/ui/icons';
 import { formatRuDate } from '@/core/time/dates';
 import { formatNumber } from '@/core/calc/units';
@@ -18,7 +21,7 @@ export function TodayPage() {
   const state = useProfileState(userId);
   const [weightOpen, setWeightOpen] = useState(false);
   const [foodOpen, setFoodOpen] = useState(false);
-  const day = useLiveQuery(async () => (state ? nutritionService.getDay(userId, state.today) : undefined), [userId, state?.today]);
+  const day = useDbQuery(async () => (state ? nutritionService.getDay(userId, state.today) : undefined), [userId, state?.today]);
   if (!state) return <PageHeader title="Сегодня" />;
 
   const { today, weight, user } = state;
@@ -40,12 +43,7 @@ export function TodayPage() {
           </Link>
         </div>
 
-        <Card title="Тренировка дня" action={<StageBadge stage={5} />} testId="today-workout">
-          <div className="row-muted">
-            <Icon name="training" />
-            <span>Программа ещё не выбрана</span>
-          </div>
-        </Card>
+        <TodayWorkoutCard userId={userId} date={today} />
 
         <Card
           title="Вес"
@@ -94,5 +92,40 @@ export function TodayPage() {
       <AddFoodSheet open={foodOpen} onClose={() => setFoodOpen(false)} userId={userId} date={today} />
       <WeightSheet open={weightOpen} onClose={() => setWeightOpen(false)} userId={userId} lastKg={weight.latest?.value ?? null} today={today} />
     </>
+  );
+}
+
+/** Тренировка дня: идёт / выполнена / начать. Программы появятся на этапе 5. */
+function TodayWorkoutCard({ userId, date }: { userId: string; date: string }) {
+  const info = useDbQuery(async () => {
+    const sessions = await trainingService.sessionsOn(userId, date);
+    const done = sessions.filter((s) => s.status === 'completed');
+    let sets = 0;
+    let volume = 0;
+    for (const s of done) {
+      const v = await trainingService.getWorkout(userId, s.id);
+      sets += v.workingSets;
+      volume += v.volumeKg;
+    }
+    return { active: sessions.some((s) => s.status === 'in_progress'), done: done.length, sets, volume, lastId: done.at(-1)?.id ?? null };
+  }, [userId, date]);
+  return (
+    <Card title="Тренировка дня" testId="today-workout">
+      {info?.done ? (
+        <p className="big-line small-line" data-testid="today-workout-done">
+          Выполнено: {info.sets} подх. · {fmt(info.volume)} кг
+        </p>
+      ) : (
+        <p className="muted">{info?.active ? 'Тренировка идёт.' : 'Сегодня тренировки ещё не было.'}</p>
+      )}
+      <div className="btn-row">
+        <StartWorkoutButton label={info?.done ? 'Ещё одна тренировка' : 'Начать тренировку'} />
+        {info?.lastId && (
+          <Link to={`/training/workout/${info.lastId}`} className="btn btn-ghost">
+            Итоги
+          </Link>
+        )}
+      </div>
+    </Card>
   );
 }

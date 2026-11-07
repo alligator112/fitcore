@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useDbQuery } from '@/app/useDbQuery';
 import { nutritionService } from '@/app/services';
 import { formatNumber } from '@/core/calc/units';
 import { Button, Sheet } from '@/ui/components';
@@ -40,7 +40,7 @@ function RecipeForm({ onClose, userId, recipeId }: { onClose: () => void; userId
     });
   }, [recipeId, userId]);
 
-  const results = useLiveQuery(async () => (query.trim() ? (await nutritionService.search(userId, query, 8)).filter((r) => r.kind === 'food') : []), [userId, query]);
+  const results = useDbQuery(async () => (query.trim() ? (await nutritionService.search(userId, query, 8)).filter((r) => r.kind === 'food') : []), [userId, query]);
 
   const valid = rows.map((r) => ({ food: r.per100, grams: parseDecimal(r.grams) })).filter((r) => r.grams > 0);
   const cookedG = cooked.trim() ? parseDecimal(cooked) : null;

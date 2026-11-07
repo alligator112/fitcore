@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useDbQuery } from '@/app/useDbQuery';
 import { nutritionService } from '@/app/services';
 import { addDays } from '@/core/time/dates';
 import { formatNumber } from '@/core/calc/units';
@@ -26,7 +26,7 @@ export function MealMenuSheet({
   const [mode, setMode] = useState<'menu' | 'save'>('menu');
   const [name, setName] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const templates = useLiveQuery(() => (open ? nutritionService.listTemplates(userId) : Promise.resolve([])), [open, userId]);
+  const templates = useDbQuery(() => (open ? nutritionService.listTemplates(userId) : Promise.resolve([])), [open, userId]);
   if (!open) return null;
 
   const close = () => {

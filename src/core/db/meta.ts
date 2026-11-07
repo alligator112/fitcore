@@ -2,7 +2,7 @@ import type { FitDB } from './database';
 import type { ActivityLogEntry } from './schemas';
 
 /** Ключи служебных настроек. */
-export type MetaKey = 'currentUserId' | 'onboardingCompleted' | 'seedVersion';
+export type MetaKey = 'currentUserId' | 'onboardingCompleted' | 'seedVersion' | 'exerciseSeedVersion';
 
 export async function getMeta<T = unknown>(db: FitDB, key: MetaKey): Promise<T | undefined> {
   const row = await db.appMeta.get(key);

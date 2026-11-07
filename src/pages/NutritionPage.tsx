@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useDbQuery } from '@/app/useDbQuery';
 import { nutritionService, profileService } from '@/app/services';
 import { useUserId } from '@/app/RequireUser';
 import type { Food, MealItem } from '@/core/db/schemas';
@@ -61,9 +61,9 @@ function Diary() {
   const [editing, setEditing] = useState<{ item: MealItem; mealType: MealTypeKey } | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
 
-  const day = useLiveQuery(() => nutritionService.getDay(userId, date), [userId, date]);
-  const yesterday = useLiveQuery(() => nutritionService.getDay(userId, addDays(date, -1)), [userId, date]);
-  const week = useLiveQuery(() => nutritionService.getRange(userId, addDays(date, -6), date), [userId, date]);
+  const day = useDbQuery(() => nutritionService.getDay(userId, date), [userId, date]);
+  const yesterday = useDbQuery(() => nutritionService.getDay(userId, addDays(date, -1)), [userId, date]);
+  const week = useDbQuery(() => nutritionService.getRange(userId, addDays(date, -6), date), [userId, date]);
   const stats = week ? summarizeRange(week) : null;
   const empty = day && day.meals.every((m) => m.items.length === 0);
 
@@ -210,9 +210,9 @@ export function DaySummary({ day, compact = false }: { day: DayView; compact?: b
 
 function OwnFoods() {
   const userId = useUserId();
-  const foods = useLiveQuery(() => nutritionService.listOwnFoods(userId), [userId]);
+  const foods = useDbQuery(() => nutritionService.listOwnFoods(userId), [userId]);
   const [editing, setEditing] = useState<Food | 'new' | null>(null);
-  const portions = useLiveQuery(() => (editing && editing !== 'new' ? nutritionService.getPortions(editing.id) : Promise.resolve([])), [editing]);
+  const portions = useDbQuery(() => (editing && editing !== 'new' ? nutritionService.getPortions(editing.id) : Promise.resolve([])), [editing]);
 
   return (
     <div className="grid">
@@ -251,7 +251,7 @@ function OwnFoods() {
 
 function Recipes() {
   const userId = useUserId();
-  const recipes = useLiveQuery(() => nutritionService.listRecipes(userId), [userId]);
+  const recipes = useDbQuery(() => nutritionService.listRecipes(userId), [userId]);
   const [open, setOpen] = useState<string | 'new' | null>(null);
   return (
     <div className="grid">

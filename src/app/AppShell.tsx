@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/ui/icons';
 import { Sheet, StageBadge } from '@/ui/components';
 import { WeightSheet } from '@/modules/profile/sheets';
 import { AddFoodSheet } from '@/modules/nutrition/AddFoodSheet';
+import { RestTimerBar, RestTimerProvider } from '@/modules/training/RestTimer';
+import { trainingService } from './services';
 import { useProfileState } from './hooks';
 import { useUserId } from './RequireUser';
 
@@ -15,12 +17,12 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/profile', label: 'Профиль', icon: 'profile' },
 ];
 
-type QuickAction = 'weight' | 'food';
+type QuickAction = 'weight' | 'food' | 'workout';
 
 /** Действия кнопки «+». Неготовые показывают, на каком этапе появятся. */
 const QUICK_ADD: { label: string; icon: IconName; stage: number; action?: QuickAction }[] = [
   { label: 'Еда', icon: 'food', stage: 3, action: 'food' },
-  { label: 'Тренировка', icon: 'training', stage: 4 },
+  { label: 'Тренировка', icon: 'training', stage: 4, action: 'workout' },
   { label: 'Вес', icon: 'scale', stage: 2, action: 'weight' },
   { label: 'Самочувствие', icon: 'heart', stage: 6 },
   { label: 'Замеры', icon: 'ruler', stage: 6 },
@@ -31,8 +33,10 @@ export function AppShell() {
   const state = useProfileState(userId);
   const [quickOpen, setQuickOpen] = useState(false);
   const [action, setAction] = useState<QuickAction | null>(null);
+  const navigate = useNavigate();
 
   return (
+    <RestTimerProvider>
     <div className="shell">
       <nav className="nav" aria-label="Основные разделы">
         <div className="nav-brand">
@@ -50,6 +54,7 @@ export function AppShell() {
       <main className="content">
         <Outlet />
       </main>
+      <RestTimerBar />
 
       <button type="button" className="fab" aria-label="Быстрое добавление" onClick={() => setQuickOpen(true)}>
         <Icon name="plus" size={26} />
@@ -66,7 +71,9 @@ export function AppShell() {
               title={a.action ? undefined : `Появится на этапе ${a.stage}`}
               onClick={() => {
                 setQuickOpen(false);
-                if (a.action) setAction(a.action);
+                if (a.action === 'workout') {
+                  void trainingService.start(userId).then((s) => navigate(`/training/workout/${s.id}`));
+                } else if (a.action) setAction(a.action);
               }}
             >
               <Icon name={a.icon} size={26} />
@@ -88,5 +95,6 @@ export function AppShell() {
         />
       )}
     </div>
+    </RestTimerProvider>
   );
 }

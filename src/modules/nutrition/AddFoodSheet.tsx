@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useDbQuery } from '@/app/useDbQuery';
 import { nutritionService } from '@/app/services';
 import { formatNumber } from '@/core/calc/units';
 import { Button, Segmented, Sheet } from '@/ui/components';
@@ -43,7 +43,7 @@ function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; 
     return () => clearTimeout(t);
   }, [query]);
 
-  const results = useLiveQuery(
+  const results = useDbQuery(
     () => (debounced.trim() ? nutritionService.search(userId, debounced) : nutritionService.recent(userId)),
     [userId, debounced],
   );
@@ -139,7 +139,7 @@ function AmountStep({
   onBack: () => void;
   onAdd: (grams: number) => Promise<void>;
 }) {
-  const portions = useLiveQuery(() => (option.kind === 'food' ? nutritionService.getPortions(option.id) : Promise.resolve([])), [option.id]);
+  const portions = useDbQuery(() => (option.kind === 'food' ? nutritionService.getPortions(option.id) : Promise.resolve([])), [option.id]);
   const [grams, setGrams] = useState(option.lastGrams ? String(option.lastGrams).replace('.', ',') : '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

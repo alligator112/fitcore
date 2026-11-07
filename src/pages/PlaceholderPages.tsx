@@ -18,20 +18,6 @@ function Planned({ title, icon, stage, features }: { title: string; icon: IconNa
   );
 }
 
-export const TrainingPage = () => (
-  <Planned
-    title="Тренировки"
-    icon="training"
-    stage={4}
-    features={[
-      'Журнал тренировок: подходы, повторения, веса, таймер отдыха',
-      'Каталог ~150 упражнений с техникой и аналогами',
-      'История каждого упражнения и личные рекорды',
-      'Библиотека программ от новичка до профи и конструктор своей (этап 5)',
-    ]}
-  />
-);
-
 export const ProgressPage = () => (
   <Planned
     title="Прогресс"

@@ -46,7 +46,7 @@ export function Card({
 }
 
 // ───────── Заголовок страницы ─────────
-export function PageHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+export function PageHeader({ title, subtitle, right }: { title: string; subtitle?: ReactNode; right?: ReactNode }) {
   return (
     <header className="page-head">
       <div>
