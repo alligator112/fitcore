@@ -13,6 +13,8 @@ import { seedExercises } from '@/modules/training/seed/seed';
 import { ProgramService, registerProgramSubscriptions } from '@/modules/training/programs/service';
 import { seedPrograms } from '@/modules/training/programs/seed';
 import { ageOn } from '@/core/time/dates';
+import { CheckinService } from '@/modules/recovery/service';
+import { ProgressService } from '@/modules/progress/service';
 
 export const db = createDatabase();
 export const repos = createRepositories(db, bus);
@@ -46,6 +48,22 @@ export const nutritionService = new NutritionService(db, repos, bus, {
   today: (userId) => profileService.todayFor(userId),
 });
 
+export const checkinService = new CheckinService(db, repos, bus);
+
+export const progressService = new ProgressService(db, repos, bus, {
+  today: (userId) => profileService.todayFor(userId),
+  profile: async (userId) => {
+    const s = await profileService.getState(userId);
+    if (!s) return null;
+    return { sex: s.profile.sex, heightCm: s.profile.heightCm, trainingDaysPerWeek: s.profile.trainingDaysPerWeek, targetWeightKg: s.activeGoal?.targetWeightKg ?? null, since: s.profileHistory.at(-1)!.effectiveFrom };
+  },
+  nutritionRange: (userId, from, to) => nutritionService.getRange(userId, from, to),
+  workouts: (userId, from, to) => trainingService.completedSummaries(userId, from, to),
+  frequentExercises: (userId, from, to, limit) => trainingService.frequentExercises(userId, from, to, limit),
+  exerciseBest: async (userId, exerciseId) => (await trainingService.exerciseHistory(userId, exerciseId)).sessions.map((s) => ({ date: s.date, bestE1rm: s.bestE1rm })),
+  checkins: (userId, from, to) => checkinService.range(userId, from, to),
+});
+
 // Подписки модулей на события друг друга
 registerProfileSubscriptions(bus, profileService);
 registerProgramSubscriptions(bus, db, programService);
@@ -60,4 +78,4 @@ export function seedReference(): Promise<void> {
 /** Однократная инициализация при старте. */
 export const ready: Promise<void> = seedReference();
 
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.6.0';

@@ -503,6 +503,40 @@ export class TrainingService {
     );
   }
 
+  /**
+   * Сводка завершённых тренировок за период (для прогресса и сравнения): без «прошлых результатов»,
+   * одним проходом по таблицам — быстро даже за год.
+   */
+  async completedSummaries(userId: string, from: LocalDate, to: LocalDate): Promise<{ sessionId: string; date: LocalDate; volumeKg: number; workingSets: number; exerciseIds: string[] }[]> {
+    const sessions = (
+      await this.db.workoutSessions
+        .where('[userId+localDate]')
+        .between([userId, from], [userId, to], true, true)
+        .filter((s) => !s.deletedAt && s.status === 'completed')
+        .toArray()
+    ).sort((a, b) => a.localDate.localeCompare(b.localDate));
+    if (!sessions.length) return [];
+    const wes = await this.db.workoutExercises.where('sessionId').anyOf(sessions.map((s) => s.id)).filter((w) => !w.deletedAt).toArray();
+    const sets = wes.length ? await this.db.workoutSets.where('workoutExerciseId').anyOf(wes.map((w) => w.id)).filter((s) => !s.deletedAt).toArray() : [];
+    const exercises = new Map((await this.db.exercises.bulkGet([...new Set(wes.map((w) => w.exerciseId))])).filter((e): e is Exercise => Boolean(e)).map((e) => [e.id, e]));
+    return sessions.map((s) => {
+      const own = wes.filter((w) => w.sessionId === s.id);
+      const ownSets = sets.filter((x) => own.some((w) => w.id === x.workoutExerciseId));
+      const weighted = ownSets.filter((x) => exercises.get(own.find((w) => w.id === x.workoutExerciseId)!.exerciseId)?.trackingType === 'weight_reps');
+      return { sessionId: s.id, date: s.localDate, volumeKg: volumeKg(weighted), workingSets: workingSetsCount(ownSets), exerciseIds: own.map((w) => w.exerciseId) };
+    });
+  }
+
+  /** Упражнения с весом, которые пользователь делает чаще всего (для обзора силы). */
+  async frequentExercises(userId: string, from: LocalDate, to: LocalDate, limit = 6): Promise<Exercise[]> {
+    const summaries = await this.completedSummaries(userId, from, to);
+    const count = new Map<string, number>();
+    for (const s of summaries) for (const id of new Set(s.exerciseIds)) count.set(id, (count.get(id) ?? 0) + 1);
+    const ids = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+    const rows = (await this.db.exercises.bulkGet(ids)).filter((e): e is Exercise => Boolean(e && e.trackingType === 'weight_reps'));
+    return rows.slice(0, limit);
+  }
+
   /** Был ли день тренировочным: есть начатая или завершённая тренировка. Используется питанием. */
   async isTrainingDay(userId: string, date: LocalDate): Promise<boolean> {
     const rows = await this.repos.workoutSessions.where('[userId+localDate]', [userId, date]);

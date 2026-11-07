@@ -5,7 +5,7 @@ import { IS_ARTIFACT } from './app/env';
 import { AppShell } from './app/AppShell';
 import { RequireUser } from './app/RequireUser';
 import { TodayPage } from './pages/TodayPage';
-import { ProgressPage } from './pages/PlaceholderPages';
+import { ProgressPage } from './pages/ProgressPage';
 import { TrainingPage } from './pages/TrainingPage';
 import { WorkoutPage } from './pages/WorkoutPage';
 import { ExercisePage } from './pages/ExercisePage';
@@ -23,6 +23,7 @@ import './ui/styles.css';
 import './ui/nutrition.css';
 import './ui/training.css';
 import './ui/programs.css';
+import './ui/progress.css';
 
 initTheme();
 

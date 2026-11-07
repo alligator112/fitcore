@@ -5,6 +5,7 @@ import { Sheet, StageBadge } from '@/ui/components';
 import { WeightSheet } from '@/modules/profile/sheets';
 import { AddFoodSheet } from '@/modules/nutrition/AddFoodSheet';
 import { RestTimerBar, RestTimerProvider } from '@/modules/training/RestTimer';
+import { CheckinSheet, MeasurementsSheet } from '@/modules/progress/sheets';
 import { trainingService } from './services';
 import { LOGO_URL } from './env';
 import { useProfileState } from './hooks';
@@ -18,15 +19,15 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/profile', label: 'Профиль', icon: 'profile' },
 ];
 
-type QuickAction = 'weight' | 'food' | 'workout';
+type QuickAction = 'weight' | 'food' | 'workout' | 'checkin' | 'measure';
 
 /** Действия кнопки «+». Неготовые показывают, на каком этапе появятся. */
 const QUICK_ADD: { label: string; icon: IconName; stage: number; action?: QuickAction }[] = [
   { label: 'Еда', icon: 'food', stage: 3, action: 'food' },
   { label: 'Тренировка', icon: 'training', stage: 4, action: 'workout' },
   { label: 'Вес', icon: 'scale', stage: 2, action: 'weight' },
-  { label: 'Самочувствие', icon: 'heart', stage: 6 },
-  { label: 'Замеры', icon: 'ruler', stage: 6 },
+  { label: 'Самочувствие', icon: 'heart', stage: 6, action: 'checkin' },
+  { label: 'Замеры', icon: 'ruler', stage: 6, action: 'measure' },
 ];
 
 export function AppShell() {
@@ -85,6 +86,8 @@ export function AppShell() {
         </div>
       </Sheet>
 
+      {state && <CheckinSheet open={action === 'checkin'} onClose={() => setAction(null)} userId={userId} date={state.today} />}
+      {state && <MeasurementsSheet open={action === 'measure'} onClose={() => setAction(null)} userId={userId} today={state.today} />}
       {state && <AddFoodSheet open={action === 'food'} onClose={() => setAction(null)} userId={userId} date={state.today} />}
       {state && (
         <WeightSheet

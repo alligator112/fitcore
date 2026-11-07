@@ -8,6 +8,8 @@ import { AddFoodSheet } from '@/modules/nutrition/AddFoodSheet';
 import { trainingService } from '@/app/services';
 import { StartWorkoutButton } from './TrainingPage';
 import { ProgramTodayCard } from '@/modules/training/programs/ui';
+import { checkinService } from '@/app/services';
+import { CheckinSheet } from '@/modules/progress/sheets';
 import { formatNumber as fmt } from '@/core/calc/units';
 import { Icon } from '@/ui/icons';
 import { formatRuDate } from '@/core/time/dates';
@@ -45,6 +47,7 @@ export function TodayPage() {
         </div>
 
         <ProgramTodayCard compact />
+        <CheckinCard userId={userId} date={today} />
         <TodayWorkoutCard userId={userId} date={today} />
 
         <Card
@@ -128,6 +131,28 @@ function TodayWorkoutCard({ userId, date }: { userId: string; date: string }) {
           </Link>
         )}
       </div>
+    </Card>
+  );
+}
+
+/** Самочувствие за сегодня: 10 секунд утром. */
+function CheckinCard({ userId, date }: { userId: string; date: string }) {
+  const c = useDbQuery(() => checkinService.get(userId, date), [userId, date]);
+  const [open, setOpen] = useState(false);
+  if (c === undefined) return null;
+  return (
+    <Card title="Самочувствие" testId="today-checkin" action={<Button variant="secondary" onClick={() => setOpen(true)}>{c ? 'Изменить' : 'Отметить'}</Button>}>
+      {c ? (
+        <p className="checkin-line" data-testid="checkin-summary">
+          {c.sleepHours !== null && <span>Сон {fmt(c.sleepHours, 1)} ч</span>}
+          {c.energy !== null && <span>Энергия {c.energy}/5</span>}
+          {c.stress !== null && <span>Стресс {c.stress}/5</span>}
+          {c.soreness !== null && <span>Мышцы {c.soreness}/5</span>}
+        </p>
+      ) : (
+        <p className="muted">Как спали и как себя чувствуете? Это займёт 10 секунд.</p>
+      )}
+      <CheckinSheet open={open} onClose={() => setOpen(false)} userId={userId} date={date} />
     </Card>
   );
 }

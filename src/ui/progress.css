@@ -1,0 +1,147 @@
+/* ───────── Прогресс ───────── */
+.wide-chart {
+  max-width: 640px;
+}
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+.strong-label {
+  fill: var(--text);
+  font-weight: 650;
+}
+.key-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.6;
+}
+.key-line.trend {
+  background: var(--chart-bar);
+  opacity: 1;
+  height: 3px;
+}
+.key-dash {
+  width: 16px;
+  height: 0;
+  border-top: 2px dashed var(--text);
+  opacity: 0.5;
+  margin-left: 8px;
+}
+.measure-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.measure-chips {
+  margin: 14px 0 6px;
+}
+.scale-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.scale-chip {
+  min-width: 44px;
+  text-align: center;
+}
+.checkin-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  font-weight: 550;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.compare-table th {
+  vertical-align: bottom;
+  font-weight: 650;
+}
+.compare-table .group-row td {
+  padding-top: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: none;
+}
+.block {
+  display: block;
+  font-weight: 400;
+}
+.compare-dates {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* календарь регулярности: последовательная шкала одного оттенка */
+.heatmap-wrap {
+  overflow-x: auto;
+}
+.heatmap {
+  display: flex;
+  gap: 3px;
+  width: max-content;
+}
+.hm-labels,
+.hm-col {
+  display: grid;
+  grid-template-rows: repeat(7, 14px);
+  gap: 3px;
+}
+.hm-labels span {
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--muted);
+  padding-right: 4px;
+}
+.hm-cell {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--track);
+}
+.hm-cell:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.hm-cell.empty {
+  background: transparent;
+}
+.hm-cell.lv-1 {
+  background: color-mix(in srgb, var(--chart-bar) 30%, var(--surface));
+}
+.hm-cell.lv-2 {
+  background: color-mix(in srgb, var(--chart-bar) 55%, var(--surface));
+}
+.hm-cell.lv-3 {
+  background: color-mix(in srgb, var(--chart-bar) 78%, var(--surface));
+}
+.hm-cell.lv-4 {
+  background: var(--chart-bar);
+}
+.hm-cell.is-today {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.hm-foot {
+  margin: 8px 0 0;
+  min-height: 1.5em;
+}
+.hm-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.hm-legend .hm-cell {
+  width: 11px;
+  height: 11px;
+}
