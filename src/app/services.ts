@@ -10,6 +10,9 @@ import { NutritionService } from '@/modules/nutrition/service';
 import { seedFoods } from '@/modules/nutrition/seed/seed';
 import { TrainingService } from '@/modules/training/service';
 import { seedExercises } from '@/modules/training/seed/seed';
+import { ProgramService, registerProgramSubscriptions } from '@/modules/training/programs/service';
+import { seedPrograms } from '@/modules/training/programs/seed';
+import { ageOn } from '@/core/time/dates';
 
 export const db = createDatabase();
 export const repos = createRepositories(db, bus);
@@ -21,6 +24,21 @@ export const trainingService = new TrainingService(db, repos, bus, {
   today: (userId) => profileService.todayFor(userId),
 });
 
+export const programService = new ProgramService(db, repos, bus, trainingService, {
+  today: (userId) => profileService.todayFor(userId),
+  profile: async (userId) => {
+    const s = await profileService.getState(userId);
+    if (!s) return null;
+    return {
+      age: ageOn(s.profile.birthDate, s.today),
+      experienceLevel: s.profile.experienceLevel,
+      trainingDaysPerWeek: s.profile.trainingDaysPerWeek,
+      trainingLocation: s.profile.trainingLocation,
+      goalType: s.activeGoal?.type ?? 'maintain',
+    };
+  },
+});
+
 export const nutritionService = new NutritionService(db, repos, bus, {
   getTargetOn: (userId, date) => profileService.getTargetOn(userId, date),
   // Тренировка в этот день → норма калорий и углеводов выше
@@ -30,10 +48,11 @@ export const nutritionService = new NutritionService(db, repos, bus, {
 
 // Подписки модулей на события друг друга
 registerProfileSubscriptions(bus, profileService);
+registerProgramSubscriptions(bus, db, programService);
 
 /** Справочники: продукты и упражнения (загружаются/обновляются, только если версия устарела). */
 export function seedReference(): Promise<void> {
-  return Promise.all([seedFoods(db), seedExercises(db)])
+  return Promise.all([seedFoods(db), seedExercises(db).then(() => seedPrograms(db))])
     .then(() => undefined)
     .catch((e) => console.error('[seed] не удалось загрузить справочники', e));
 }
@@ -41,4 +60,4 @@ export function seedReference(): Promise<void> {
 /** Однократная инициализация при старте. */
 export const ready: Promise<void> = seedReference();
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';

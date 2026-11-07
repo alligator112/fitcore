@@ -9,6 +9,8 @@ import { ProgressPage } from './pages/PlaceholderPages';
 import { TrainingPage } from './pages/TrainingPage';
 import { WorkoutPage } from './pages/WorkoutPage';
 import { ExercisePage } from './pages/ExercisePage';
+import { ProgramPage } from './pages/ProgramPage';
+import { ProgramBuilderPage } from './pages/ProgramBuilderPage';
 import { NutritionPage } from './pages/NutritionPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { OnboardingPage } from './pages/OnboardingPage';
@@ -20,6 +22,7 @@ const Router = IS_ARTIFACT ? MemoryRouter : BrowserRouter;
 import './ui/styles.css';
 import './ui/nutrition.css';
 import './ui/training.css';
+import './ui/programs.css';
 
 initTheme();
 
@@ -53,6 +56,9 @@ void db
           <Route path="training" element={<TrainingPage />} />
           <Route path="training/workout/:id" element={<WorkoutPage />} />
           <Route path="training/exercise/:id" element={<ExercisePage />} />
+          <Route path="training/program/new" element={<ProgramBuilderPage />} />
+          <Route path="training/program/:id" element={<ProgramPage />} />
+          <Route path="training/program/:id/edit" element={<ProgramBuilderPage />} />
           <Route path="progress" element={<ProgressPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

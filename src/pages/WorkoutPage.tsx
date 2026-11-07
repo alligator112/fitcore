@@ -81,7 +81,7 @@ export function WorkoutPage() {
             key={b.we.id}
             block={b}
             userId={userId}
-            onCompleted={() => inProgress && timer.start()}
+            onCompleted={() => inProgress && timer.start(b.restSec ?? undefined)}
             onReplace={async () => setPicker({ mode: 'replace', weId: b.we.id, alternatives: await trainingService.alternatives(userId, b.exercise.id) })}
           />
         ))}
@@ -196,6 +196,11 @@ function BlockCard({ block, userId, onCompleted, onReplace }: { block: ExerciseB
             Убрать из тренировки
           </Button>
         </div>
+      )}
+      {block.we.note && (
+        <p className="plan-note small" data-testid="plan-note">
+          {block.we.note}
+        </p>
       )}
       <p className="prev-line muted small" data-testid="previous">
         {prev ? `Прошлый раз (${fmtDate(block.previous!.date)}): ${prev}` : 'Первый раз — запишите, с чего начинаете'}

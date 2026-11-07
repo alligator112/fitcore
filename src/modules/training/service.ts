@@ -29,6 +29,8 @@ export interface ExerciseBlock {
   exercise: Exercise;
   sets: WorkoutSet[];
   previous: PreviousPerformance | null;
+  /** Отдых между подходами из программы (сек), если тренировка по программе. */
+  restSec: number | null;
 }
 
 export interface WorkoutView {
@@ -152,14 +154,14 @@ export class TrainingService {
   }
 
   /** Начать тренировку. Если уже идёт — вернуть её (одновременно только одна). */
-  async start(userId: string): Promise<WorkoutSession> {
+  async start(userId: string, link: { userProgramId: string; programDayId: string } | null = null): Promise<WorkoutSession> {
     const existing = await this.active(userId);
     if (existing) return existing;
     const localDate = await this.deps.today(userId);
     const session = await this.repos.workoutSessions.create({
       userId,
-      userProgramId: null,
-      programDayId: null,
+      userProgramId: link?.userProgramId ?? null,
+      programDayId: link?.programDayId ?? null,
       localDate,
       startedAt: this.now().toISOString(),
       endedAt: null,
@@ -204,6 +206,12 @@ export class TrainingService {
       .sort((a, b) => b.session.startedAt.localeCompare(a.session.startedAt));
   }
 
+  /** Выполненные рабочие подходы упражнения по тренировкам, новые первыми (для правил прогрессии). */
+  async recentWorkingSets(userId: string, exerciseId: string, limit = 6): Promise<WorkoutSet[][]> {
+    const list = await this.exerciseSessions(userId, exerciseId);
+    return list.slice(0, limit).map((x) => x.sets.filter(isWorkingSet));
+  }
+
   async previousPerformance(userId: string, exerciseId: string, beforeSession?: WorkoutSession): Promise<PreviousPerformance | null> {
     const list = await this.exerciseSessions(userId, exerciseId, beforeSession?.id);
     const prev = list.find((x) => !beforeSession || x.session.startedAt < beforeSession.startedAt);
@@ -219,7 +227,8 @@ export class TrainingService {
     for (let i = 0; i < raw.length; i++) {
       const ex = exercises[i];
       if (!ex) continue;
-      blocks.push({ ...raw[i]!, exercise: ex, previous: await this.previousPerformance(userId, ex.id, session) });
+      const pe = raw[i]!.we.programExerciseId ? await this.db.programExercises.get(raw[i]!.we.programExerciseId!) : undefined;
+      blocks.push({ ...raw[i]!, exercise: ex, previous: await this.previousPerformance(userId, ex.id, session), restSec: pe?.restSec ?? null });
     }
     const allSets = blocks.flatMap((b) => (b.exercise.trackingType === 'weight_reps' ? b.sets : []));
     return {

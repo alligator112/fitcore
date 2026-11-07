@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDbQuery } from '@/app/useDbQuery';
 import { trainingService } from '@/app/services';
 import { useUserId } from '@/app/RequireUser';
@@ -7,12 +7,15 @@ import { formatNumber } from '@/core/calc/units';
 import { Button, Card, PageHeader, Segmented, Sheet } from '@/ui/components';
 import { ExerciseForm, ExerciseList } from '@/modules/training/ExercisePicker';
 import { RECORD_LABEL, formatDuration } from '@/modules/training/labels';
+import { ProgramTodayCard, ProgramsTab } from '@/modules/training/programs/ui';
+import { programService } from '@/app/services';
 
-type Tab = 'workouts' | 'exercises' | 'records';
+type Tab = 'workouts' | 'programs' | 'exercises' | 'records';
 const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('ru-RU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'long' });
 
 export function TrainingPage() {
-  const [tab, setTab] = useState<Tab>('workouts');
+  const location = useLocation();
+  const [tab, setTab] = useState<Tab>((location.state as { tab?: Tab } | null)?.tab ?? 'workouts');
   return (
     <>
       <PageHeader title="Тренировки" />
@@ -23,12 +26,14 @@ export function TrainingPage() {
           onChange={setTab}
           options={[
             { value: 'workouts', label: 'Журнал' },
+            { value: 'programs', label: 'Программы' },
             { value: 'exercises', label: 'Упражнения' },
             { value: 'records', label: 'Рекорды' },
           ]}
         />
       </div>
-      {tab === 'workouts' && <Workouts />}
+      {tab === 'workouts' && <Workouts onPrograms={() => setTab('programs')} />}
+      {tab === 'programs' && <ProgramsTab />}
       {tab === 'exercises' && <Catalog />}
       {tab === 'records' && <Records />}
     </>
@@ -53,12 +58,27 @@ export function StartWorkoutButton({ label = 'Начать тренировку'
   );
 }
 
-function Workouts() {
+function Workouts({ onPrograms }: { onPrograms: () => void }) {
   const userId = useUserId();
   const active = useDbQuery(() => trainingService.active(userId), [userId]);
+  const program = useDbQuery(() => programService.active(userId), [userId]);
   const history = useDbQuery(() => trainingService.history(userId), [userId]);
   return (
     <div className="grid">
+      <ProgramTodayCard />
+      {program === null && !active && (
+        <Card className="span-2" testId="pick-program">
+          <div className="row-between">
+            <span>
+              <strong>Тренируйтесь по программе</strong>
+              <span className="muted"> — веса и подходы будут подсказаны на каждую тренировку.</span>
+            </span>
+            <Button variant="secondary" onClick={onPrograms}>
+              Подобрать программу
+            </Button>
+          </div>
+        </Card>
+      )}
       <Card className="span-2" testId="start-card">
         {active ? (
           <div className="row-between">
@@ -69,8 +89,8 @@ function Workouts() {
           </div>
         ) : (
           <div className="row-between">
-            <span className="muted">Свободная тренировка: добавляйте упражнения по ходу. Готовые программы — на следующем этапе.</span>
-            <StartWorkoutButton />
+            <span className="muted">Свободная тренировка: добавляйте упражнения по ходу, без программы.</span>
+            <StartWorkoutButton label="Свободная тренировка" />
           </div>
         )}
       </Card>

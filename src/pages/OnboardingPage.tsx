@@ -322,7 +322,7 @@ export function OnboardingPage() {
                 trainingDaysPerWeek={draft.trainingDaysPerWeek}
               />
             </details>
-            <p className="muted small">Подбор программы тренировок под ваш уровень появится на этапе 5.</p>
+            <p className="muted small">После сохранения в разделе «Тренировки» будут подобраны программы под ваш уровень, цель и график.</p>
           </div>
         )}
 

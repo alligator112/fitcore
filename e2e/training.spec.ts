@@ -3,7 +3,7 @@ import { goTo, onboard } from './helpers';
 
 async function startWorkout(page: Page) {
   await goTo(page, 'Тренировки');
-  await page.getByTestId('start-card').getByRole('button', { name: /Начать тренировку|Продолжить тренировку/ }).click();
+  await page.getByTestId('start-card').getByRole('button', { name: /Свободная тренировка|Начать тренировку|Продолжить тренировку/ }).click();
   await expect(page).toHaveURL(/\/training\/workout\//);
 }
 
@@ -113,6 +113,7 @@ test.describe('Тренировки', () => {
     const b = block(page, 'Планка');
     await b.getByLabel('Подход 1: сек').fill('60');
     await b.getByRole('button', { name: 'Подход 1: выполнен' }).click();
+    await expect(b.getByRole('button', { name: 'Подход 1: выполнен' })).toHaveAttribute('aria-pressed', 'true'); // сохранено
     await page.reload();
     await expect(block(page, 'Планка').getByLabel('Подход 1: сек')).toHaveValue('60');
 
@@ -122,7 +123,7 @@ test.describe('Тренировки', () => {
     await page.getByRole('button', { name: 'Отменить', exact: true }).click();
     await page.getByRole('button', { name: 'Да, отменить' }).click();
     await expect(page).toHaveURL(/\/training$/);
-    await expect(page.getByTestId('start-card').getByRole('button', { name: 'Начать тренировку' })).toBeVisible();
+    await expect(page.getByTestId('start-card').getByRole('button', { name: 'Свободная тренировка' })).toBeVisible();
   });
 
   test('замена упражнения аналогом, кнопка «+» → Тренировка', async ({ page }) => {

@@ -7,6 +7,7 @@ import { DaySummary } from './NutritionPage';
 import { AddFoodSheet } from '@/modules/nutrition/AddFoodSheet';
 import { trainingService } from '@/app/services';
 import { StartWorkoutButton } from './TrainingPage';
+import { ProgramTodayCard } from '@/modules/training/programs/ui';
 import { formatNumber as fmt } from '@/core/calc/units';
 import { Icon } from '@/ui/icons';
 import { formatRuDate } from '@/core/time/dates';
@@ -43,6 +44,7 @@ export function TodayPage() {
           </Link>
         </div>
 
+        <ProgramTodayCard compact />
         <TodayWorkoutCard userId={userId} date={today} />
 
         <Card

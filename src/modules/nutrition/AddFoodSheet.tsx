@@ -8,6 +8,7 @@ import { parseDecimal } from '../profile/validation';
 import { MEAL_LABEL, MEAL_ORDER, defaultMealType, scale, type MealTypeKey } from './calc';
 import { FoodForm } from './FoodForm';
 import type { FoodOption } from './service';
+import type { FoodPortion } from '@/core/db/schemas';
 import { FOOD_CATEGORIES } from './seed/foods';
 
 const MEAL_OPTIONS = MEAL_ORDER.map((m) => ({ value: m, label: MEAL_LABEL[m] }));
@@ -33,7 +34,15 @@ export function AddFoodSheet({
 function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; userId: string; date: string; initialMeal: MealTypeKey }) {
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
-  const [selected, setSelected] = useState<FoodOption | null>(null);
+  const [selected, setSelectedRaw] = useState<{ option: FoodOption; portions: FoodPortion[] } | null>(null);
+
+  // Порции загружаем ДО показа шага с количеством: поле сразу открывается с готовым значением.
+  // (Раньше вес подставлялся позже, когда порции догружались, и мог «склеиться» с вводом: «200200».)
+  async function select(option: FoodOption | null) {
+    if (!option) return setSelectedRaw(null);
+    const portions = option.kind === 'food' ? await nutritionService.getPortions(option.id) : [];
+    setSelectedRaw({ option, portions });
+  }
   const [creating, setCreating] = useState(false);
   const [mealType, setMealType] = useState<MealTypeKey>(initialMeal);
   const [added, setAdded] = useState<string | null>(null);
@@ -48,7 +57,7 @@ function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; 
     [userId, debounced],
   );
 
-  const title = creating ? 'Новый продукт' : selected ? selected.name : 'Добавить еду';
+  const title = creating ? 'Новый продукт' : selected ? selected.option.name : 'Добавить еду';
 
   return (
     <Sheet open onClose={onClose} title={title}>
@@ -59,19 +68,22 @@ function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; 
           onCancel={() => setCreating(false)}
           onSaved={(food) => {
             setCreating(false);
-            if (food) setSelected({ kind: 'food', id: food.id, name: food.name, brand: food.brand, category: null, per100: food, own: true });
+            if (food) void select({ kind: 'food', id: food.id, name: food.name, brand: food.brand, category: null, per100: food, own: true });
           }}
         />
       ) : selected ? (
         <AmountStep
-          option={selected}
+          key={selected.option.id}
+          option={selected.option}
+          portions={selected.portions}
           mealType={mealType}
           onMealType={setMealType}
-          onBack={() => setSelected(null)}
+          onBack={() => void select(null)}
           onAdd={async (grams) => {
-            await nutritionService.addEntry(userId, { date, mealType, ref: { kind: selected.kind, id: selected.id }, grams });
-            setAdded(`Добавлено: ${selected.name}, ${formatNumber(grams, 1)} г → ${MEAL_LABEL[mealType].toLowerCase()}`);
-            setSelected(null);
+            const opt = selected.option;
+            await nutritionService.addEntry(userId, { date, mealType, ref: { kind: opt.kind, id: opt.id }, grams });
+            setAdded(`Добавлено: ${opt.name}, ${formatNumber(grams, 1)} г → ${MEAL_LABEL[mealType].toLowerCase()}`);
+            void select(null);
             setQuery('');
           }}
         />
@@ -95,7 +107,7 @@ function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; 
           <ul className="food-list" aria-label={debounced.trim() ? 'Результаты поиска' : 'Недавние продукты'}>
             {results?.map((r) => (
               <li key={`${r.kind}:${r.id}`}>
-                <button type="button" className="food-option" onClick={() => setSelected(r)}>
+                <button type="button" className="food-option" onClick={() => void select(r)}>
                   <span className="food-name">
                     {r.name}
                     {r.kind === 'recipe' && <span className="badge">рецепт</span>}
@@ -128,36 +140,24 @@ function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; 
 
 function AmountStep({
   option,
+  portions,
   mealType,
   onMealType,
   onBack,
   onAdd,
 }: {
   option: FoodOption;
+  portions: FoodPortion[];
   mealType: MealTypeKey;
   onMealType: (m: MealTypeKey) => void;
   onBack: () => void;
   onAdd: (grams: number) => Promise<void>;
 }) {
-  const portions = useDbQuery(() => (option.kind === 'food' ? nutritionService.getPortions(option.id) : Promise.resolve([])), [option.id]);
-  const [grams, setGrams] = useState(option.lastGrams ? String(option.lastGrams).replace('.', ',') : '');
+  // вес по умолчанию: обычная порция пользователя → первая порция продукта → 100 г
+  const [grams, setGrams] = useState(String(option.lastGrams ?? portions[0]?.grams ?? 100).replace('.', ','));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [prefilled, setPrefilled] = useState(Boolean(option.lastGrams));
-
-  // Один раз подставляем вес по умолчанию: первая порция или 100 г.
-  // Только один раз — иначе пользователь не сможет стереть поле и ввести своё число.
-  // Если пользователь уже начал вводить (порции ещё грузились) — его ввод не трогаем.
-  useEffect(() => {
-    if (prefilled || portions === undefined) return;
-    setGrams(String(portions[0]?.grams ?? 100).replace('.', ','));
-    setPrefilled(true);
-  }, [portions, prefilled]);
-
-  const typeGrams = (v: string) => {
-    setPrefilled(true);
-    setGrams(v);
-  };
+  const typeGrams = setGrams;
 
   const g = parseDecimal(grams);
   const preview = Number.isFinite(g) && g > 0 ? scale(option.per100, g) : null;
@@ -184,7 +184,7 @@ function AmountStep({
       <Field label="Количество" error={error ?? undefined}>
         {(fp) => <DecimalInput {...fp} suffix="г" value={grams} onChange={(e) => typeGrams(e.target.value)} autoFocus />}
       </Field>
-      {portions && portions.length > 0 && (
+      {portions.length > 0 && (
         <div className="chips" aria-label="Порции">
           {portions.map((p) => (
             <button key={p.id} type="button" className="chip" onClick={() => typeGrams(String(p.grams).replace('.', ','))}>
