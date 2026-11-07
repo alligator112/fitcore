@@ -19,7 +19,7 @@ export const SAFETY = {
   ADULT_AGE: 18,
   /** Допустимые диапазоны входных данных. */
   RANGES: {
-    age: [12, 100],
+    age: [14, 100],
     heightCm: [120, 230],
     weightKg: [30, 300],
   },

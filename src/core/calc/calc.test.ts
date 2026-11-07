@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bmrMifflin, calorieTarget, kcalFromMacros, macroTargets, tdeeFromActivity } from './energy';
+import { bmrMifflin, calorieTarget, kcalFromMacros, macroTargets, tdeeFromActivity, trainingDayBonus } from './energy';
 import { clampLoadIncrease, minKcal } from './safety';
 import { acuteChronicRatio, bestE1RM, estimate1RM, roundToPlate, volumeKg, workingSetsCount, type SetLike } from './strength';
 import { smoothedTrend, weeklyRate } from './trend';
@@ -12,8 +12,13 @@ describe('энергия: BMR / TDEE', () => {
     expect(bmrMifflin({ sex: 'female', weightKg: 60, heightCm: 165, age: 30 })).toBeCloseTo(1320.25);
   });
 
+  it('надбавка за тренировку ≈ 3,5 ккал/кг, округление до 10', () => {
+    expect(trainingDayBonus(80)).toBe(280);
+    expect(trainingDayBonus(57)).toBe(200);
+  });
+
   it('TDEE по коэффициенту активности', () => {
-    expect(tdeeFromActivity(1780, 'moderate')).toBeCloseTo(2759);
+    expect(tdeeFromActivity(1780, 'moderate')).toBeCloseTo(2492);
     expect(tdeeFromActivity(1780, 'sedentary')).toBeCloseTo(2136);
   });
 });

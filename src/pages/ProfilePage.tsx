@@ -1,102 +1,298 @@
-import { useRef, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { APP_VERSION, bus, db } from '@/app/services';
-import { exportAll, importAll, tableStats, type ImportReport } from '@/core/db/backup';
+import { useState } from 'react';
+import { APP_VERSION, profileService } from '@/app/services';
+import { useProfileState } from '@/app/hooks';
+import { useUserId } from '@/app/RequireUser';
+import { DataCard } from '@/app/DataCard';
 import { SCHEMA_VERSION } from '@/core/db/database';
-import { recentActivity } from '@/core/db/meta';
-import { toLocalDate } from '@/core/time/dates';
-import { Button, Card, PageHeader, Segmented, StageBadge } from '@/ui/components';
+import type { UserProfile } from '@/core/db/schemas';
+import { ageOn } from '@/core/time/dates';
+import { formatNumber } from '@/core/calc/units';
+import { Button, Card, PageHeader, Segmented } from '@/ui/components';
 import { useTheme, type ThemeChoice } from '@/ui/theme';
+import {
+  ACTIVITY_LABEL,
+  EQUIPMENT_LABELS,
+  EXPERIENCE_LABEL,
+  GOAL_LABEL,
+  LOCATION_LABEL,
+  PROFILE_FIELD_LABEL,
+  SEX_LABEL,
+  formatRate,
+  pluralDays,
+  pluralYears,
+} from '@/modules/profile/labels';
+import { TargetsExplanation } from '@/modules/profile/TargetsExplanation';
+import { EditProfileSheet, GoalSheet, ManualTargetsSheet, WeightSheet } from '@/modules/profile/sheets';
+import { weeklyAverageKcal } from '@/modules/profile/targets';
 
-const TABLE_LABELS: Record<string, string> = {
-  users: 'Пользователи',
-  userProfiles: 'Версии профиля',
-  goals: 'Цели',
-  nutritionTargets: 'Нормы КБЖУ',
-  foods: 'Продукты',
-  foodPortions: 'Порции',
-  recipes: 'Рецепты',
-  recipeIngredients: 'Ингредиенты',
-  meals: 'Приёмы пищи',
-  mealItems: 'Продукты в приёмах',
-  exercises: 'Упражнения',
-  programs: 'Программы',
-  programDays: 'Дни программ',
-  programExercises: 'Упражнения программ',
-  progressionRules: 'Правила прогрессии',
-  userPrograms: 'Мои программы',
-  workoutSessions: 'Тренировки',
-  workoutExercises: 'Упражнения в тренировках',
-  workoutSets: 'Подходы',
-  personalRecords: 'Рекорды',
-  bodyMetrics: 'Замеры',
-  progressPhotos: 'Фото',
-  dailyCheckins: 'Самочувствие',
-  dailySummaries: 'Дневные сводки',
-  insights: 'Рекомендации',
-  activityLog: 'Журнал изменений',
-  appMeta: 'Настройки',
-};
+const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('ru-RU', { timeZone: 'UTC' });
 
-const ACTION_LABELS = { create: 'создано', update: 'изменено', delete: 'удалено', restore: 'восстановлено' } as const;
+function formatProfileValue(key: string, v: unknown): string {
+  switch (key) {
+    case 'sex':
+      return SEX_LABEL[v as 'male'];
+    case 'birthDate':
+      return fmtDate(v as string);
+    case 'heightCm':
+      return `${formatNumber(v as number, 1)} см`;
+    case 'activityLevel':
+      return ACTIVITY_LABEL[v as 'light'];
+    case 'experienceLevel':
+      return EXPERIENCE_LABEL[v as 'none'];
+    case 'trainingDaysPerWeek':
+      return pluralDays(v as number);
+    case 'trainingLocation':
+      return LOCATION_LABEL[v as 'gym'];
+    case 'equipment':
+      return (v as string[]).map((e) => EQUIPMENT_LABELS[e as 'barbell']).join(', ') || '—';
+    default:
+      return v ? String(v) : '—';
+  }
+}
+
+const DIFF_KEYS: (keyof UserProfile)[] = [
+  'sex', 'birthDate', 'heightCm', 'activityLevel', 'experienceLevel',
+  'trainingDaysPerWeek', 'trainingLocation', 'equipment', 'limitations',
+];
+
+type Sheet = 'weight' | 'profile' | 'goal' | 'manual' | null;
 
 export function ProfilePage() {
+  const userId = useUserId();
+  const state = useProfileState(userId);
   const [theme, setTheme] = useTheme();
-  const stats = useLiveQuery(() => tableStats(db), []);
-  const activity = useLiveQuery(() => recentActivity(db, 20), []);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState<{ name: string; data: unknown } | null>(null);
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [showWhy, setShowWhy] = useState(false);
 
-  const total = stats ? Object.values(stats).reduce((a, b) => a + b, 0) : 0;
+  if (!state) return <PageHeader title="Профиль" />;
 
-  async function handleExport() {
-    const backup = await exportAll(db);
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fitcore-backup-${toLocalDate()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setMessage({ kind: 'ok', text: 'Резервная копия сохранена.' });
-  }
-
-  async function handleFile(file: File | undefined) {
-    if (!file) return;
-    try {
-      setPending({ name: file.name, data: JSON.parse(await file.text()) });
-      setMessage(null);
-    } catch {
-      setMessage({ kind: 'error', text: 'Файл не читается: это не JSON.' });
-    } finally {
-      if (fileRef.current) fileRef.current.value = '';
-    }
-  }
-
-  async function runImport(mode: 'replace' | 'merge') {
-    if (!pending) return;
-    try {
-      const report: ImportReport = await importAll(db, pending.data, { mode, bus });
-      const count = Object.values(report.imported).reduce((a, b) => a + (b ?? 0), 0);
-      const rejected = report.rejected.length ? `, отклонено строк: ${report.rejected.length}` : '';
-      setMessage({ kind: 'ok', text: `Загружено записей: ${count}${rejected}.` });
-    } catch (e) {
-      setMessage({ kind: 'error', text: e instanceof Error ? e.message : 'Ошибка импорта' });
-    } finally {
-      setPending(null);
-    }
-  }
+  const { user, profile, activeGoal, target, weight, today } = state;
+  const age = ageOn(profile.birthDate, today);
+  const currentKg = weight.forCalc?.kg ?? null;
+  const toTarget = activeGoal?.targetWeightKg != null && currentKg !== null ? activeGoal.targetWeightKg - currentKg : null;
 
   return (
     <>
       <PageHeader title="Профиль" />
       <div className="grid">
-        <Card title="Личные данные и цель" action={<StageBadge stage={2} />} className="span-2">
-          <p className="muted">
-            Онбординг, физические параметры с историей изменений, цель и расчёт нормы КБЖУ с объяснением — на следующем
-            этапе.
-          </p>
+        <Card
+          className="span-2"
+          testId="profile-card"
+          title={user.displayName}
+          action={
+            <Button variant="secondary" onClick={() => setSheet('profile')}>
+              Изменить
+            </Button>
+          }
+        >
+          <dl className="stats">
+            <div>
+              <dt>Возраст</dt>
+              <dd>{pluralYears(age)}</dd>
+            </div>
+            <div>
+              <dt>Рост</dt>
+              <dd>{formatNumber(profile.heightCm, 1)} см</dd>
+            </div>
+            <div>
+              <dt>Вес</dt>
+              <dd data-testid="profile-weight">{weight.latest ? `${formatNumber(weight.latest.value, 1)} кг` : '—'}</dd>
+            </div>
+            <div>
+              <dt>Опыт</dt>
+              <dd>{EXPERIENCE_LABEL[profile.experienceLevel]}</dd>
+            </div>
+            <div>
+              <dt>Тренировки</dt>
+              <dd>
+                {profile.trainingDaysPerWeek ? `${pluralDays(profile.trainingDaysPerWeek)} в неделю` : 'нет'}, {LOCATION_LABEL[profile.trainingLocation].toLowerCase()}
+              </dd>
+            </div>
+            <div>
+              <dt>Активность</dt>
+              <dd>{ACTIVITY_LABEL[profile.activityLevel]}</dd>
+            </div>
+          </dl>
+          {profile.limitations && <p className="muted small">Ограничения: {profile.limitations}</p>}
+        </Card>
+
+        <Card
+          title="Цель"
+          testId="goal-card"
+          action={
+            <Button variant="secondary" onClick={() => setSheet('goal')}>
+              Сменить
+            </Button>
+          }
+        >
+          {activeGoal ? (
+            <>
+              <p className="big-line" data-testid="goal-name">
+                {GOAL_LABEL[activeGoal.type]}
+              </p>
+              <p className="muted">
+                {formatRate(activeGoal.weeklyRatePct)} · с {fmtDate(activeGoal.startedAt)}
+              </p>
+              {activeGoal.targetWeightKg != null && (
+                <p>
+                  Цель: {formatNumber(activeGoal.targetWeightKg, 1)} кг
+                  {toTarget !== null && Math.abs(toTarget) >= 0.1 && (
+                    <span className="muted"> · осталось {formatNumber(Math.abs(toTarget), 1)} кг</span>
+                  )}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="muted">Цель не задана</p>
+          )}
+          {state.goalHistory.length > 1 && (
+            <details className="details">
+              <summary>История целей ({state.goalHistory.length})</summary>
+              <ul className="log">
+                {state.goalHistory.map((g) => (
+                  <li key={g.id}>
+                    {GOAL_LABEL[g.type]} <span className="muted">— {fmtDate(g.startedAt)}{g.endedAt ? ` … ${fmtDate(g.endedAt)}` : ' … сейчас'}</span>
+                    {g.status !== 'active' && <span className="badge">{g.status === 'completed' ? 'достигнута' : 'закрыта'}</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </Card>
+
+        <Card
+          title="Норма КБЖУ"
+          testId="targets-card"
+          action={target && <span data-testid="target-source" className={`badge ${target.source === 'manual' ? 'badge-accent' : ''}`}>{target.source === 'manual' ? 'вручную' : 'авто'}</span>}
+        >
+          {target ? (
+            <>
+              <p className="big-line">
+                <span data-testid="target-kcal">{formatNumber(target.kcal)}</span> ккал
+              </p>
+              <p className="macro-line">
+                Б <strong>{target.proteinG}</strong> · Ж <strong>{target.fatG}</strong> · У <strong>{target.carbsG}</strong> г
+              </p>
+              <p className="muted small">
+                Тренировочный день: +{target.trainingDayKcalDelta} ккал · в среднем за неделю{' '}
+                {formatNumber(weeklyAverageKcal(target.kcal, target.trainingDayKcalDelta, profile.trainingDaysPerWeek))} ккал
+              </p>
+              <div className="btn-row">
+                <Button variant="ghost" onClick={() => setShowWhy((v) => !v)} aria-expanded={showWhy}>
+                  {showWhy ? 'Скрыть расчёт' : 'Почему такая норма?'}
+                </Button>
+                {target.source === 'manual' ? (
+                  <Button variant="secondary" onClick={() => profileService.recalculateTargets(userId, { force: true })}>
+                    Вернуть авторасчёт
+                  </Button>
+                ) : (
+                  <Button variant="secondary" onClick={() => setSheet('manual')}>
+                    Задать вручную
+                  </Button>
+                )}
+              </div>
+              {showWhy && (
+                <TargetsExplanation
+                  explanation={target.explanation}
+                  kcal={target.kcal}
+                  proteinG={target.proteinG}
+                  fatG={target.fatG}
+                  carbsG={target.carbsG}
+                  trainingDaysPerWeek={profile.trainingDaysPerWeek}
+                  manual={target.source === 'manual'}
+                />
+              )}
+              {state.targetHistory.length > 1 && (
+                <details className="details">
+                  <summary>История норм ({state.targetHistory.length})</summary>
+                  <table className="table">
+                    <tbody>
+                      {state.targetHistory.map((t) => (
+                        <tr key={t.id}>
+                          <td>{fmtDate(t.effectiveFrom)}</td>
+                          <td className="num">{formatNumber(t.kcal)} ккал</td>
+                          <td className="num muted">
+                            {t.proteinG}/{t.fatG}/{t.carbsG}
+                          </td>
+                          <td className="muted">{t.source === 'manual' ? 'вручную' : 'авто'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              )}
+            </>
+          ) : (
+            <p className="muted">Норма появится после указания веса и цели.</p>
+          )}
+        </Card>
+
+        <Card
+          title="Взвешивания"
+          testId="weights-card"
+          action={
+            <Button variant="secondary" onClick={() => setSheet('weight')}>
+              Добавить
+            </Button>
+          }
+        >
+          {weight.entries.length ? (
+            <>
+              {weight.trendKg !== null && weight.entries.length > 1 && (
+                <p className="muted small">
+                  Тренд: {formatNumber(weight.trendKg, 1)} кг
+                  {weight.weeklyRateKg !== null && ` (${weight.weeklyRateKg > 0 ? '+' : ''}${formatNumber(weight.weeklyRateKg, 2)} кг/нед)`}
+                </p>
+              )}
+              <ul className="weights">
+                {[...weight.entries].reverse().slice(0, 10).map((w) => (
+                  <li key={w.id}>
+                    <span>{fmtDate(w.localDate)}</span>
+                    <strong>{formatNumber(w.value, 1)} кг</strong>
+                    <button
+                      type="button"
+                      className="icon-btn small"
+                      aria-label={`Удалить взвешивание ${fmtDate(w.localDate)}`}
+                      disabled={weight.entries.length === 1}
+                      title={weight.entries.length === 1 ? 'Нужен хотя бы один замер для расчёта нормы' : 'Удалить'}
+                      onClick={() => profileService.weight.remove(w.id)}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="muted">Нет взвешиваний</p>
+          )}
+        </Card>
+
+        <Card title="История изменений профиля" testId="profile-history">
+          {state.profileHistory.length === 1 ? (
+            <p className="muted">Профиль создан {fmtDate(state.profileHistory[0]!.effectiveFrom)}. Изменения будут появляться здесь.</p>
+          ) : (
+            <ul className="log">
+              {state.profileHistory.map((v, i) => {
+                const prev = state.profileHistory[i + 1];
+                const changes = prev ? DIFF_KEYS.filter((k) => JSON.stringify(v[k]) !== JSON.stringify(prev[k])) : [];
+                return (
+                  <li key={v.id}>
+                    <strong>{fmtDate(v.effectiveFrom)}</strong>{' '}
+                    {prev ? (
+                      changes.map((k) => (
+                        <span key={k} className="change">
+                          {PROFILE_FIELD_LABEL[k]}: {formatProfileValue(k, prev[k])} → {formatProfileValue(k, v[k])}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="muted">профиль создан</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Card>
 
         <Card title="Оформление">
@@ -123,85 +319,13 @@ export function ProfilePage() {
           </dl>
         </Card>
 
-        <Card title="Данные" className="span-2" testId="data-card">
-          <p className="muted">
-            Всего записей: <strong data-testid="total-records">{total}</strong>. Все данные хранятся на устройстве — делайте
-            резервные копии.
-          </p>
-          <div className="btn-row">
-            <Button icon="download" onClick={handleExport}>
-              Экспорт в JSON
-            </Button>
-            <Button icon="upload" variant="secondary" onClick={() => fileRef.current?.click()}>
-              Импорт из файла
-            </Button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/json,.json"
-              hidden
-              data-testid="import-input"
-              onChange={(e) => handleFile(e.target.files?.[0])}
-            />
-          </div>
-
-          {pending && (
-            <div className="confirm" role="alert">
-              <p>
-                Файл <strong>{pending.name}</strong>. Как загрузить?
-              </p>
-              <div className="btn-row">
-                <Button variant="danger" onClick={() => runImport('replace')}>
-                  Заменить все данные
-                </Button>
-                <Button variant="secondary" onClick={() => runImport('merge')}>
-                  Объединить
-                </Button>
-                <Button variant="ghost" onClick={() => setPending(null)}>
-                  Отмена
-                </Button>
-              </div>
-            </div>
-          )}
-          {message && (
-            <p className={`msg msg-${message.kind}`} role="status">
-              {message.text}
-            </p>
-          )}
-
-          <details className="details">
-            <summary>Таблицы базы данных</summary>
-            <table className="table">
-              <tbody>
-                {stats &&
-                  Object.entries(stats).map(([name, count]) => (
-                    <tr key={name}>
-                      <td>{TABLE_LABELS[name] ?? name}</td>
-                      <td className="muted mono">{name}</td>
-                      <td className="num">{count}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </details>
-
-          <details className="details">
-            <summary>Журнал изменений (последние 20)</summary>
-            {activity && activity.length > 0 ? (
-              <ul className="log">
-                {activity.map((e) => (
-                  <li key={e.id}>
-                    <span className="mono muted">{new Date(e.occurredAt).toLocaleString('ru-RU')}</span>{' '}
-                    {TABLE_LABELS[e.entity] ?? e.entity} — {ACTION_LABELS[e.action]}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted">Изменений пока нет.</p>
-            )}
-          </details>
-        </Card>
+        <DataCard />
       </div>
+
+      <WeightSheet open={sheet === 'weight'} onClose={() => setSheet(null)} userId={userId} lastKg={weight.latest?.value ?? null} today={today} />
+      <EditProfileSheet open={sheet === 'profile'} onClose={() => setSheet(null)} state={state} />
+      <GoalSheet open={sheet === 'goal'} onClose={() => setSheet(null)} state={state} />
+      <ManualTargetsSheet open={sheet === 'manual'} onClose={() => setSheet(null)} state={state} />
     </>
   );
 }

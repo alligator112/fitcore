@@ -3,13 +3,29 @@ import { SAFETY, isMinor, minKcal, type Sex } from './safety';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
 export type GoalType = 'lose_fat' | 'gain_muscle' | 'strength' | 'maintain' | 'health' | 'endurance';
 
+/**
+ * Коэффициенты БЫТОВОЙ активности (без тренировок).
+ * Стандартные коэффициенты (1,375 / 1,55 / 1,725) уже включают спорт, а у нас тренировка
+ * учитывается отдельно — надбавкой в тренировочный день. Поэтому здесь только образ жизни:
+ * работа, ходьба, быт. Так нагрузка не считается дважды.
+ */
 export const ACTIVITY_FACTORS: Record<ActivityLevel, number> = {
-  sedentary: 1.2,
-  light: 1.375,
-  moderate: 1.55,
-  active: 1.725,
-  very_active: 1.9,
+  sedentary: 1.2, // сидячая работа, мало ходьбы
+  light: 1.3, // сидячая работа + прогулки, 5–8 тыс. шагов
+  moderate: 1.4, // много на ногах, 8–12 тыс. шагов
+  active: 1.5, // физическая работа или 12+ тыс. шагов
+  very_active: 1.7, // тяжёлый физический труд
 };
+
+/**
+ * Расход на силовую тренировку ≈ 3,5 ккал на кг массы тела
+ * (~1 час, MET ≈ 4,5 за вычетом покоя). Уточнится по реальным тренировкам на этапе 7.
+ */
+export const TRAINING_KCAL_PER_KG = 3.5;
+
+export function trainingDayBonus(weightKg: number): number {
+  return Math.round((weightKg * TRAINING_KCAL_PER_KG) / 10) * 10;
+}
 
 /** Калорий в 1 кг изменения массы тела (усреднённо). */
 export const KCAL_PER_KG = 7700;

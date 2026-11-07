@@ -303,3 +303,13 @@ describe('экспорт и импорт', () => {
     expect(stats.activityLog).toBe(3);
   });
 });
+
+describe('полная очистка', () => {
+  it('удаляет всё, включая журнал и настройки', async () => {
+    await newUser();
+    await setMeta(db, 'currentUserId', 'x');
+    const { wipeAll } = await import('./backup');
+    await wipeAll(db);
+    for (const name of TABLE_NAMES) expect(await db.table(name).count(), name).toBe(0);
+  });
+});

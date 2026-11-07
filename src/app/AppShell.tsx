@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Icon, type IconName } from '@/ui/icons';
 import { Sheet, StageBadge } from '@/ui/components';
+import { WeightSheet } from '@/modules/profile/sheets';
+import { useProfileState } from './hooks';
+import { useUserId } from './RequireUser';
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Сегодня', icon: 'today' },
@@ -11,17 +14,23 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/profile', label: 'Профиль', icon: 'profile' },
 ];
 
-/** Действия кнопки «+». Пока модули не готовы — показываем, на каком этапе появятся. */
-const QUICK_ADD: { label: string; icon: IconName; stage: number }[] = [
+type QuickAction = 'weight';
+
+/** Действия кнопки «+». Неготовые показывают, на каком этапе появятся. */
+const QUICK_ADD: { label: string; icon: IconName; stage: number; action?: QuickAction }[] = [
   { label: 'Еда', icon: 'food', stage: 3 },
   { label: 'Тренировка', icon: 'training', stage: 4 },
-  { label: 'Вес', icon: 'scale', stage: 2 },
+  { label: 'Вес', icon: 'scale', stage: 2, action: 'weight' },
   { label: 'Самочувствие', icon: 'heart', stage: 6 },
   { label: 'Замеры', icon: 'ruler', stage: 6 },
 ];
 
 export function AppShell() {
+  const userId = useUserId();
+  const state = useProfileState(userId);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [action, setAction] = useState<QuickAction | null>(null);
+
   return (
     <div className="shell">
       <nav className="nav" aria-label="Основные разделы">
@@ -48,14 +57,34 @@ export function AppShell() {
       <Sheet open={quickOpen} onClose={() => setQuickOpen(false)} title="Добавить">
         <div className="quick-grid">
           {QUICK_ADD.map((a) => (
-            <button key={a.label} type="button" className="quick-item" disabled title={`Появится на этапе ${a.stage}`}>
+            <button
+              key={a.label}
+              type="button"
+              className="quick-item"
+              disabled={!a.action}
+              title={a.action ? undefined : `Появится на этапе ${a.stage}`}
+              onClick={() => {
+                setQuickOpen(false);
+                if (a.action) setAction(a.action);
+              }}
+            >
               <Icon name={a.icon} size={26} />
               <span>{a.label}</span>
-              <StageBadge stage={a.stage} />
+              {!a.action && <StageBadge stage={a.stage} />}
             </button>
           ))}
         </div>
       </Sheet>
+
+      {state && (
+        <WeightSheet
+          open={action === 'weight'}
+          onClose={() => setAction(null)}
+          userId={userId}
+          lastKg={state.weight.latest?.value ?? null}
+          today={state.today}
+        />
+      )}
     </div>
   );
 }

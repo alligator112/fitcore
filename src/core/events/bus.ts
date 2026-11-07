@@ -16,6 +16,8 @@ export class EventBus {
   private handlers = new Map<DomainEventType, Set<AnyHandler>>();
   private wildcard = new Set<AnyHandler>();
   private onError: (err: unknown, event: DomainEvent) => void;
+  private holdDepth = 0;
+  private held: DomainEvent[] = [];
 
   constructor(onError?: (err: unknown, event: DomainEvent) => void) {
     this.onError = onError ?? ((err, event) => console.error(`[EventBus] ошибка подписчика ${event.type}`, err));
@@ -51,13 +53,39 @@ export class EventBus {
       occurredAt,
       localDate: opts.localDate ?? toLocalDate(occurredAt),
     };
-    const targets = [...(this.handlers.get(type) ?? []), ...this.wildcard];
-    const results = await Promise.allSettled(targets.map(async (h) => h(event as DomainEvent)));
+    if (this.holdDepth > 0) {
+      this.held.push(event as DomainEvent);
+      return { delivered: 0, failed: 0 };
+    }
+    return this.deliver(event as DomainEvent);
+  }
+
+  /**
+   * Придержать события до конца атомарной операции (см. core/db/atomic.ts):
+   * подписчики не должны видеть данные, которые ещё могут откатиться.
+   */
+  hold(): void {
+    this.holdDepth++;
+  }
+
+  /** Отпустить придержанные события: deliver=true — доставить, false — отбросить (операция откатилась). */
+  async release(deliver: boolean): Promise<void> {
+    this.holdDepth = Math.max(0, this.holdDepth - 1);
+    if (this.holdDepth > 0) return;
+    const queue = this.held;
+    this.held = [];
+    if (!deliver) return;
+    for (const event of queue) await this.deliver(event);
+  }
+
+  private async deliver(event: DomainEvent): Promise<PublishResult> {
+    const targets = [...(this.handlers.get(event.type) ?? []), ...this.wildcard];
+    const results = await Promise.allSettled(targets.map(async (h) => h(event)));
     let failed = 0;
     for (const r of results) {
       if (r.status === 'rejected') {
         failed++;
-        this.onError(r.reason, event as DomainEvent);
+        this.onError(r.reason, event);
       }
     }
     return { delivered: results.length - failed, failed };
@@ -66,6 +94,8 @@ export class EventBus {
   clear(): void {
     this.handlers.clear();
     this.wildcard.clear();
+    this.held = [];
+    this.holdDepth = 0;
   }
 }
 

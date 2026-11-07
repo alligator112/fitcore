@@ -2,9 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './app/AppShell';
+import { RequireUser } from './app/RequireUser';
 import { TodayPage } from './pages/TodayPage';
 import { NutritionPage, ProgressPage, TrainingPage } from './pages/PlaceholderPages';
 import { ProfilePage } from './pages/ProfilePage';
+import { OnboardingPage } from './pages/OnboardingPage';
 import { initTheme } from './ui/theme';
 import './ui/styles.css';
 
@@ -14,7 +16,14 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
-        <Route element={<AppShell />}>
+        <Route path="onboarding" element={<OnboardingPage />} />
+        <Route
+          element={
+            <RequireUser>
+              <AppShell />
+            </RequireUser>
+          }
+        >
           <Route index element={<TodayPage />} />
           <Route path="nutrition" element={<NutritionPage />} />
           <Route path="training" element={<TrainingPage />} />

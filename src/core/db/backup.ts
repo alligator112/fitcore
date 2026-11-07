@@ -116,3 +116,10 @@ export async function tableStats(db: FitDB): Promise<Record<TableName, number>> 
   }
   return out;
 }
+
+/** Полная очистка базы (необратимо). Перед вызовом интерфейс обязан получить подтверждение. */
+export async function wipeAll(db: FitDB): Promise<void> {
+  await db.transaction('rw', TABLE_NAMES.map((n) => db.table(n)), async () => {
+    for (const name of TABLE_NAMES) await db.table(name).clear();
+  });
+}

@@ -608,3 +608,387 @@ button {
     transition: none !important;
   }
 }
+
+/* ───────── Формы ───────── */
+.small {
+  font-size: 13px;
+}
+.link {
+  color: var(--accent);
+  font-weight: 600;
+}
+.text-danger {
+  color: var(--danger);
+}
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.field-label {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0;
+}
+.field-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.field-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
+  font-weight: 550;
+}
+.field-error.list {
+  padding-left: 18px;
+}
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.field-row.three {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* меньше 16px — iOS увеличивает страницу при фокусе */
+}
+textarea.input {
+  resize: vertical;
+}
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.has-error .input {
+  border-color: var(--danger);
+}
+.input-wrap {
+  position: relative;
+}
+.input-wrap .input {
+  padding-right: 44px;
+}
+.input-suffix {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 14px;
+  pointer-events: none;
+}
+.choice-set {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.choice-grid {
+  display: grid;
+  gap: 8px;
+}
+.choice-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choice-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.choice {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.choice.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.choice-label {
+  font-weight: 600;
+  font-size: 15px;
+}
+.choice-hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.chip.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px;
+  width: fit-content;
+}
+.stepper button {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 9px;
+  background: var(--surface-2);
+  font-size: 20px;
+  cursor: pointer;
+}
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.stepper output {
+  min-width: 150px;
+  text-align: center;
+  font-weight: 600;
+}
+
+/* ───────── Онбординг ───────── */
+.splash {
+  min-height: 100dvh;
+}
+.onb {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+}
+.onb-welcome {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 16px;
+}
+.onb-welcome h1 {
+  font-size: 32px;
+}
+.onb-welcome p {
+  max-width: 380px;
+  margin: 0;
+}
+.onb-welcome > .btn {
+  min-width: 220px;
+}
+.onb-restore {
+  margin-top: 24px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.onb-progress {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.onb-progress span {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--track);
+}
+.onb-progress span.done {
+  background: var(--accent);
+}
+.onb-form {
+  display: grid;
+  gap: 20px;
+  margin-top: 20px;
+}
+.onb-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 70%, transparent);
+}
+.onb-actions .btn:last-child {
+  flex: 1;
+  max-width: 260px;
+  margin-left: auto;
+}
+.onb-result {
+  display: grid;
+  gap: 14px;
+}
+.result-kcal {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.result-num {
+  font-size: 48px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.result-macros {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.result-macros div {
+  display: grid;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.result-macros strong {
+  font-size: 22px;
+}
+.result-macros span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.result-macros div:nth-child(1) strong {
+  color: var(--protein);
+}
+.result-macros div:nth-child(2) strong {
+  color: var(--fat);
+}
+.result-macros div:nth-child(3) strong {
+  color: var(--carbs);
+}
+
+/* ───────── Объяснение нормы ───────── */
+.explain {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+.explain ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.explain-warn {
+  color: var(--warn);
+}
+.explain-note {
+  list-style: none;
+  margin-left: -20px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+/* ───────── Профиль ───────── */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+.stats dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.stats dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+.big-line {
+  font-size: 26px;
+  font-weight: 750;
+  margin: 0 0 4px;
+  letter-spacing: -0.01em;
+}
+.macro-line {
+  margin: 0 0 6px;
+}
+.badge-accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.weights {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.weights li {
+  display: grid;
+  grid-template-columns: 1fr auto 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.icon-btn.small {
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
+  color: var(--muted);
+}
+.icon-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.change {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ───────── Формы в шторке ───────── */
+.sheet-form {
+  display: grid;
+  gap: 16px;
+}
+.sheet-scroll {
+  max-height: min(70dvh, 640px);
+  overflow-y: auto;
+  padding: 2px 2px 4px;
+  margin: 0 -2px;
+}
+.manual-kcal {
+  margin: 0;
+  font-size: 18px;
+}
