@@ -54,9 +54,12 @@ export interface RuleContext {
   weightRate: { kgPerWeek: number; spanDays: number; weighIns: number } | null;
   checkins: DailyCheckin[];
   adaptive: AdaptiveEstimate | null;
+  /** Дата последних замеров тела (без веса); null — ни разу не мерились. */
+  lastMeasurement: LocalDate | null;
 }
 
 const n = (v: number, d = 0) => formatNumber(v, d);
+const MEASURE_EVERY_DAYS = 21;
 const lastDays = (ctx: RuleContext, days: number) => {
   const from = addDays(ctx.today, -(days - 1));
   return ctx.summaries.filter((s) => s.localDate >= from && s.localDate <= ctx.today && s.localDate >= ctx.since);
@@ -397,6 +400,26 @@ export function adaptiveTdee(ctx: RuleContext): InsightDraft | null {
   };
 }
 
+/** 11. Напоминание о замерах: вес не показывает, уходит жир или растут мышцы. */
+export function measurementsDue(ctx: RuleContext): InsightDraft | null {
+  if (daysSince(ctx) < MEASURE_EVERY_DAYS) return null;
+  const ago = ctx.lastMeasurement ? diffDays(ctx.lastMeasurement, ctx.today) : null;
+  if (ago !== null && ago < MEASURE_EVERY_DAYS) return null;
+  return {
+    ruleId: 'measurements_due',
+    key: 'body',
+    category: 'progress',
+    severity: 'info',
+    title: 'Пора сделать замеры',
+    message: 'Талия, грудь, бёдра и рука показывают то, чего не видно на весах: уходит жир или растут мышцы. Замеры занимают пару минут.',
+    facts: [ago === null ? 'Замеров ещё не было.' : `Последние замеры — ${n(ago)} дн. назад. Удобно мериться раз в 3–4 недели.`],
+    confidence: 'high',
+    action: null,
+    link: '/progress?tab=body',
+    ttlDays: 7,
+  };
+}
+
 /** Все правила. Новое правило = новая функция здесь — остальные не меняются. */
 export function runRules(ctx: RuleContext): InsightDraft[] {
   const drafts: (InsightDraft | null)[] = [
@@ -410,6 +433,7 @@ export function runRules(ctx: RuleContext): InsightDraft[] {
     ...progressStreak(ctx),
     imbalance(ctx),
     adaptiveTdee(ctx),
+    measurementsDue(ctx),
   ];
   return drafts.filter((d): d is InsightDraft => d !== null);
 }

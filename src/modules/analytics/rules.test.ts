@@ -14,8 +14,7 @@ import {
   progressStreak,
   runRules,
   stalls,
-  type RuleContext,
-} from './rules';
+  type RuleContext, measurementsDue } from './rules';
 
 const TODAY = '2026-11-08';
 const U = '11111111-1111-4111-8111-111111111111';
@@ -86,6 +85,7 @@ function ctx(over: Partial<RuleContext> = {}): RuleContext {
     weightRate: { kgPerWeek: -0.4, spanDays: 21, weighIns: 8 },
     checkins: [],
     adaptive: null,
+    lastMeasurement: addDays(TODAY, -3),
     ...over,
   };
 }
@@ -139,6 +139,17 @@ describe('вес и цель', () => {
   it('мало взвешиваний или короткий период — молчит', () => {
     expect(goalTrend(ctx({ weightRate: { kgPerWeek: 0.5, spanDays: 10, weighIns: 6 } }))).toBeNull();
     expect(goalTrend(ctx({ weightRate: { kgPerWeek: 0.5, spanDays: 21, weighIns: 3 } }))).toBeNull();
+  });
+});
+
+describe('напоминание о замерах', () => {
+  it('давно не мерились или не мерились вообще — напоминает', () => {
+    expect(measurementsDue(ctx({ lastMeasurement: addDays(TODAY, -21) }))?.facts[0]).toMatch(/21 дн/);
+    expect(measurementsDue(ctx({ lastMeasurement: null }))?.facts[0]).toMatch(/ещё не было/);
+  });
+  it('недавно мерились или только начали — молчит', () => {
+    expect(measurementsDue(ctx({ lastMeasurement: addDays(TODAY, -20) }))).toBeNull();
+    expect(measurementsDue(ctx({ lastMeasurement: null, since: addDays(TODAY, -10) }))).toBeNull();
   });
 });
 

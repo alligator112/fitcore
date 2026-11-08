@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useDbQuery } from '@/app/useDbQuery';
 import { bus, db, seedReference } from './services';
 import { IS_ARTIFACT } from './env';
+import { CSV_KINDS, csvRows, toDelimited, type CsvKind } from './exportCsv';
 import { exportAll, importAll, tableStats, wipeAll } from '@/core/db/backup';
 import { recentActivity } from '@/core/db/meta';
 import { toLocalDate } from '@/core/time/dates';
@@ -118,32 +119,49 @@ export function DataCard() {
   const stats = useDbQuery(() => tableStats(db), []);
   const activity = useDbQuery(() => recentActivity(db, 20), []);
   const [confirmWipe, setConfirmWipe] = useState(false);
-  const [exported, setExported] = useState(false);
+  const [exported, setExported] = useState<string | null>(null);
+  const [csvKind, setCsvKind] = useState<CsvKind>('nutrition');
   const total = stats ? Object.values(stats).reduce((a, b) => a + b, 0) : 0;
 
-  const [copyText, setCopyText] = useState<string | null>(null);
+  const [copyText, setCopyText] = useState<{ text: string; hint: string } | null>(null);
+
+  /** По ссылке браузер не даёт скачивать файлы — отдаём через буфер обмена. */
+  async function copy(text: string, done: string, hint: string) {
+    setCopyText(null);
+    try {
+      await navigator.clipboard.writeText(text);
+      setExported(done);
+    } catch {
+      setExported(null);
+      setCopyText({ text, hint });
+    }
+  }
+
+  function download(content: string, name: string, type: string, done: string) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+    setExported(done);
+  }
 
   async function handleExport() {
     const backup = await exportAll(db);
     if (IS_ARTIFACT) {
-      // по ссылке браузер не даёт скачивать файлы — отдаём копию через буфер обмена
-      const text = JSON.stringify(backup);
-      try {
-        await navigator.clipboard.writeText(text);
-        setExported(true);
-      } catch {
-        setCopyText(text);
-      }
-      return;
+      return copy(JSON.stringify(backup), 'Копия в буфере обмена — вставьте её в текстовый файл и сохраните с расширением .json.', 'Скопируйте текст вручную и сохраните в файл .json');
     }
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fitcore-backup-${toLocalDate()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setExported(true);
+    download(JSON.stringify(backup, null, 2), `fitcore-backup-${toLocalDate()}.json`, 'application/json', 'Резервная копия сохранена.');
+  }
+
+  async function handleCsv() {
+    const rows = await csvRows(db, csvKind);
+    if (IS_ARTIFACT) {
+      return copy(toDelimited(rows, '\t'), 'Таблица в буфере обмена — вставьте её в Excel или Google Таблицы.', 'Скопируйте текст вручную и вставьте в таблицу');
+    }
+    // BOM — чтобы Excel распознал кириллицу
+    download(`\uFEFF${toDelimited(rows, ';')}`, `fitcore-${csvKind}-${toLocalDate()}.csv`, 'text/csv;charset=utf-8', 'Таблица CSV сохранена.');
   }
 
   return (
@@ -158,17 +176,29 @@ export function DataCard() {
         </Button>
         <ImportControl />
       </div>
+      <div className="btn-row">
+        <select className="input csv-kind" aria-label="Что выгрузить таблицей" value={csvKind} onChange={(e) => setCsvKind(e.target.value as CsvKind)}>
+          {CSV_KINDS.map((k) => (
+            <option key={k.value} value={k.value}>
+              {k.label}
+            </option>
+          ))}
+        </select>
+        <Button variant="secondary" icon="download" onClick={() => void handleCsv()}>
+          {IS_ARTIFACT ? 'Скопировать таблицу' : 'Экспорт в CSV'}
+        </Button>
+      </div>
       {exported && (
         <p className="msg msg-ok" role="status">
-          {IS_ARTIFACT ? 'Копия в буфере обмена — вставьте её в текстовый файл и сохраните с расширением .json.' : 'Резервная копия сохранена.'}
+          {exported}
         </p>
       )}
       {copyText && (
         <div className="field">
           <label htmlFor="backup-text" className="field-label">
-            Скопируйте текст вручную и сохраните в файл .json
+            {copyText.hint}
           </label>
-          <textarea id="backup-text" className="input mono" rows={4} readOnly value={copyText} onFocus={(e) => e.currentTarget.select()} />
+          <textarea id="backup-text" className="input mono" rows={4} readOnly value={copyText.text} onFocus={(e) => e.currentTarget.select()} />
         </div>
       )}
 

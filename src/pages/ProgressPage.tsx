@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useDbQuery } from '@/app/useDbQuery';
 import { checkinService, profileService, progressService } from '@/app/services';
 import { useUserId } from '@/app/RequireUser';
@@ -26,7 +26,13 @@ type Tab = 'report' | 'body' | 'strength' | 'regularity' | 'compare' | 'wellbein
 const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'long' });
 
 export function ProgressPage() {
-  const [tab, setTab] = useState<Tab>('report');
+  // рекомендация может вести сразу на нужный раздел: /progress?tab=body
+  const [params] = useSearchParams();
+  const toBody = params.get('tab') === 'body';
+  const [tab, setTab] = useState<Tab>(toBody ? 'body' : 'report');
+  useEffect(() => {
+    if (toBody) setTab('body');
+  }, [toBody]);
   return (
     <>
       <PageHeader title="Прогресс" />

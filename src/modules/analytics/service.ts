@@ -109,7 +109,13 @@ export class AnalyticsService {
       weightRate,
       checkins: await this.deps.checkins(userId, addDays(today, -21), today),
       adaptive,
+      lastMeasurement: await this.lastMeasurement(userId),
     };
+  }
+
+  private async lastMeasurement(userId: string): Promise<LocalDate | null> {
+    const rows = await this.db.bodyMetrics.filter((m) => m.userId === userId && !m.deletedAt && m.type !== 'weight').toArray();
+    return rows.reduce<LocalDate | null>((max, m) => (max === null || m.localDate > max ? m.localDate : max), null);
   }
 
   /**

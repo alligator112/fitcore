@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useDbQuery } from '@/app/useDbQuery';
-import { trainingService } from '@/app/services';
+import { programService, trainingService } from '@/app/services';
 import { useUserId } from '@/app/RequireUser';
 import { formatNumber } from '@/core/calc/units';
 import type { Exercise } from '@/core/db/schemas';
@@ -69,7 +69,11 @@ export function WorkoutPage() {
         }
       />
 
-      {summary && <SummaryCard summary={summary} />}
+      {summary && (
+        <SummaryCard summary={summary}>
+          {view && !view.session.userProgramId && <SaveAsTemplate userId={userId} sessionId={id} date={view.session.localDate} />}
+        </SummaryCard>
+      )}
 
       <div className="workout-stats muted small" data-testid="workout-stats">
         Подходов: {view.workingSets} · Объём: {formatNumber(view.volumeKg)} кг
@@ -275,7 +279,60 @@ function FinishSheet({ onClose, onFinish }: { onClose: () => void; onFinish: (rp
   );
 }
 
-function SummaryCard({ summary }: { summary: WorkoutSummary }) {
+/** Свободную тренировку можно повторять: сохраняем её как свою программу из одного дня. */
+function SaveAsTemplate({ userId, sessionId, date }: { userId: string; sessionId: string; date: string }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(`Тренировка ${date}`);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      setSavedId((await programService.saveFromWorkout(userId, sessionId, name)).id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось сохранить');
+    }
+    setBusy(false);
+  }
+
+  if (savedId) {
+    return (
+      <p className="msg msg-ok" role="status">
+        Шаблон сохранён. <Link to={`/training/program/${savedId}`}>Открыть программу</Link>
+      </p>
+    );
+  }
+  if (!editing) {
+    return (
+      <Button variant="secondary" onClick={() => setEditing(true)}>
+        Сохранить как шаблон
+      </Button>
+    );
+  }
+  return (
+    <div className="sheet-form">
+      <input className="input" aria-label="Название шаблона" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      {error && (
+        <p className="msg msg-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="btn-row">
+        <Button disabled={busy || !name.trim()} onClick={() => void save()}>
+          Сохранить
+        </Button>
+        <Button variant="ghost" onClick={() => setEditing(false)}>
+          Отмена
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function SummaryCard({ summary, children }: { summary: WorkoutSummary; children?: ReactNode }) {
   return (
     <Card title="Тренировка завершена 💪" className="summary-card" testId="workout-summary">
       <dl className="stats">
@@ -331,6 +388,7 @@ function SummaryCard({ summary }: { summary: WorkoutSummary }) {
         </ul>
       )}
       <p className="muted small">Сегодня тренировочный день — норма калорий на сегодня повышена.</p>
+      {children}
     </Card>
   );
 }

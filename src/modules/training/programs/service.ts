@@ -8,7 +8,7 @@ import { atomic } from '@/core/db/atomic';
 import type { FitDB } from '@/core/db/database';
 import type { Repositories } from '@/core/db/repository';
 import type { Exercise, Program, ProgramDay, ProgramExercise, UserProgram } from '@/core/db/schemas';
-import { estimate1RM } from '@/core/calc/strength';
+import { estimate1RM, isWorkingSet } from '@/core/calc/strength';
 import { formatNumber } from '@/core/calc/units';
 import type { LocalDate } from '@/core/time/dates';
 import type { TrainingService } from '../service';
@@ -354,6 +354,35 @@ export class ProgramService {
   private async exerciseMeta(ids: string[]): Promise<Map<string, Exercise>> {
     const rows = await this.db.exercises.bulkGet([...new Set(ids)]);
     return new Map(rows.filter((e): e is Exercise => Boolean(e)).map((e) => [e.id, e]));
+  }
+
+  /** Превращает завершённую свободную тренировку в свою программу из одного дня (сценарий С4). */
+  async saveFromWorkout(userId: string, sessionId: string, name: string): Promise<Program> {
+    const view = await this.training.getWorkout(userId, sessionId);
+    if (view.session.status !== 'completed') throw new ProgramError('Сначала завершите тренировку');
+    const exercises: DraftExercise[] = [];
+    for (const b of view.blocks) {
+      const working = b.sets.filter(isWorkingSet);
+      if (!working.length) continue;
+      const reps = working.map((s) => s.reps ?? 0).filter((r) => r > 0);
+      const repsMin = reps.length ? Math.min(100, Math.min(...reps)) : 8;
+      const top = reps.length ? Math.min(100, Math.max(...reps)) : 12;
+      // диапазон нужен двойной прогрессии: при одинаковых повторах оставляем запас в 2 повтора
+      exercises.push({ exerciseId: b.exercise.id, sets: Math.min(20, working.length), repsMin, repsMax: top > repsMin ? top : Math.min(100, repsMin + 2), restSec: 90, ruleKey: 'dbl', rpe: null });
+    }
+    if (!exercises.length) throw new ProgramError('В этой тренировке нет выполненных подходов');
+    const profile = await this.deps.profile(userId);
+    const { program } = await this.save(userId, {
+      name,
+      description: `Сохранено из тренировки ${view.session.localDate}`,
+      level: LEVEL_OF_EXPERIENCE[profile?.experienceLevel ?? 'beginner']?.[0] ?? 'beginner',
+      goal: 'general',
+      location: (profile?.trainingLocation ?? 'gym') as Program['location'],
+      daysPerWeek: 1,
+      durationWeeks: null,
+      days: [{ name: 'Тренировка', exercises }],
+    });
+    return program;
   }
 
   async validateDraft(draft: ProgramDraft): Promise<ValidationResult> {
