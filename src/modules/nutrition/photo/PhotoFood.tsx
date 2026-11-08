@@ -5,7 +5,7 @@ import { Button, Segmented } from '@/ui/components';
 import { DecimalInput } from '@/ui/forms';
 import { parseDecimal } from '../../profile/validation';
 import { MEAL_LABEL, MEAL_ORDER, scale, sum, type MealTypeKey } from '../calc';
-import { CANCELLED, PhotoError, compressImage, recognizeFood, type PhotoItem } from './recognize';
+import { CANCELLED, PhotoError, compressImage, recognizeFood, recognizeText, type PhotoItem } from './recognize';
 
 const MEAL_OPTIONS = MEAL_ORDER.map((m) => ({ value: m, label: MEAL_LABEL[m] }));
 
@@ -17,6 +17,7 @@ const validGrams = (g: number) => Number.isFinite(g) && g > 0;
 /** Фото → распознавание → проверка веса → запись в дневник. В дневник ничего не попадает без подтверждения. */
 export function PhotoFood({
   file,
+  description,
   userId,
   date,
   mealType,
@@ -24,7 +25,9 @@ export function PhotoFood({
   onBack,
   onAdded,
 }: {
-  file: File;
+  file: File | null;
+  /** Если фото нет — описание еды словами. */
+  description?: string | null;
   userId: string;
   date: string;
   mealType: MealTypeKey;
@@ -43,6 +46,7 @@ export function PhotoFood({
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    if (!file) return;
     const url = URL.createObjectURL(file);
     setPreview(url);
     return () => URL.revokeObjectURL(url);
@@ -56,8 +60,13 @@ export function PhotoFood({
       setBusy(true);
       setError(null);
       try {
-        image.current ??= await compressImage(file);
-        const result = await recognizeFood(image.current, text, ctl.signal);
+        let result;
+        if (file) {
+          image.current ??= await compressImage(file);
+          result = await recognizeFood(image.current, text, ctl.signal);
+        } else {
+          result = await recognizeText(description ?? '', text, ctl.signal);
+        }
         if (ctl.signal.aborted) return;
         setRows(result.items.map((item, key) => ({ ...item, key, gramsText: String(item.grams) })));
         setNote(result.note);
@@ -70,7 +79,7 @@ export function PhotoFood({
       }
       setBusy(false);
     },
-    [file],
+    [file, description],
   );
 
   useEffect(() => {
@@ -88,7 +97,7 @@ export function PhotoFood({
     try {
       await nutritionService.addFromPhoto(userId, { date, mealType, items: rows.map((r) => ({ name: r.name, grams: gramsOf(r), per100: r.per100 })) });
       const what = rows.length === 1 ? rows[0]!.name : `позиций: ${rows.length}`;
-      onAdded(`Добавлено по фото: ${what}, ${formatNumber(total.kcal)} ккал → ${MEAL_LABEL[mealType].toLowerCase()}`);
+      onAdded(`Добавлено: ${what}, ${formatNumber(total.kcal)} ккал → ${MEAL_LABEL[mealType].toLowerCase()}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось добавить');
       setSaving(false);
@@ -101,7 +110,7 @@ export function PhotoFood({
 
       {busy && (
         <p className="muted" role="status">
-          Распознаём еду на снимке…
+          {file ? 'Распознаём еду на снимке…' : 'Считаем состав…'}
         </p>
       )}
       {error && (
@@ -132,7 +141,7 @@ export function PhotoFood({
               );
             })}
           </ul>
-          <p className="muted small">Вес и состав определены по снимку примерно. Если знаете точный вес, поправьте его.</p>
+          <p className="muted small">Вес и состав определены примерно. Если знаете точный вес, поправьте его.</p>
           {note && (
             <p className="muted small" data-testid="photo-note">
               {note}

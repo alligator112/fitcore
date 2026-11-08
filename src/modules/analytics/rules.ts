@@ -56,10 +56,14 @@ export interface RuleContext {
   adaptive: AdaptiveEstimate | null;
   /** Дата последних замеров тела (без веса); null — ни разу не мерились. */
   lastMeasurement: LocalDate | null;
+  /** Дата последней резервной копии; null — ни разу не делали. */
+  lastBackup: LocalDate | null;
 }
 
 const n = (v: number, d = 0) => formatNumber(v, d);
 const MEASURE_EVERY_DAYS = 21;
+const BACKUP_FIRST_DAYS = 7;
+const BACKUP_EVERY_DAYS = 14;
 const lastDays = (ctx: RuleContext, days: number) => {
   const from = addDays(ctx.today, -(days - 1));
   return ctx.summaries.filter((s) => s.localDate >= from && s.localDate <= ctx.today && s.localDate >= ctx.since);
@@ -420,6 +424,26 @@ export function measurementsDue(ctx: RuleContext): InsightDraft | null {
   };
 }
 
+/** 12. Данные живут только в браузере: без копии их можно потерять целиком. */
+export function backupDue(ctx: RuleContext): InsightDraft | null {
+  if (daysSince(ctx) < BACKUP_FIRST_DAYS) return null;
+  const ago = ctx.lastBackup ? diffDays(ctx.lastBackup, ctx.today) : null;
+  if (ago !== null && ago < BACKUP_EVERY_DAYS) return null;
+  return {
+    ruleId: 'backup_due',
+    key: 'data',
+    category: 'data_quality',
+    severity: 'suggestion',
+    title: 'Сделайте резервную копию',
+    message: 'Все записи хранятся только на этом устройстве. Если очистить данные браузера, они пропадут. Копия делается в «Профиль» → «Данные».',
+    facts: [ago === null ? 'Резервной копии ещё не было.' : `Последняя копия — ${n(ago)} дн. назад.`],
+    confidence: 'high',
+    action: null,
+    link: '/profile',
+    ttlDays: 7,
+  };
+}
+
 /** Все правила. Новое правило = новая функция здесь — остальные не меняются. */
 export function runRules(ctx: RuleContext): InsightDraft[] {
   const drafts: (InsightDraft | null)[] = [
@@ -434,6 +458,7 @@ export function runRules(ctx: RuleContext): InsightDraft[] {
     imbalance(ctx),
     adaptiveTdee(ctx),
     measurementsDue(ctx),
+    backupDue(ctx),
   ];
   return drafts.filter((d): d is InsightDraft => d !== null);
 }

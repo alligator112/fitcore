@@ -54,7 +54,7 @@ test('год данных: импорт и все экраны открываю�
     ['Рекорды', () => page.getByText('Рекорды', { exact: true }).click(), () => expect(page.getByTestId('records').first()).toContainText('Жим штанги лёжа')],
     ['Прогресс: отчёт', () => goTo(page, 'Прогресс'), () => expect(page.getByTestId('insights').first()).toBeVisible()],
     ['Прогресс: тело', () => page.getByText('Тело', { exact: true }).click(), () => expect(page.getByTestId('weight-last')).toBeVisible()],
-    ['Прогресс: сила', () => page.getByText('Сила', { exact: true }).click(), () => expect(page.getByRole('link', { name: /Жим штанги лёжа/ }).first()).toBeVisible()],
+    ['Прогресс: сила', () => page.getByText('Сила', { exact: true }).click(), () => page.getByRole('link', { name: /Жим штанги лёжа/ }).first().waitFor()],
     ['Прогресс: регулярность', () => page.getByText('Регулярность', { exact: true }).click(), () => expect(page.getByTestId('regularity-card')).toBeVisible()],
     ['Прогресс: сравнение', () => page.getByText('Сравнение', { exact: true }).click(), () => expect(page.getByTestId('compare-table')).toBeVisible()],
     ['Профиль', () => goTo(page, 'Профиль'), () => expect(page.getByTestId('profile-weight')).toBeVisible()],

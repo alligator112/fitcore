@@ -21,6 +21,7 @@ const styles = css.map((f) => readFileSync(join(dir, 'assets', f), 'utf8')).join
 
 const html = `<title>FitCore</title>
 <meta name="description" content="Питание, тренировки, прогресс и аналитика в одном приложении">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap">
 <style>
 ${styles}
 </style>

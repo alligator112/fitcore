@@ -4,7 +4,7 @@ import { bus, db, seedReference } from './services';
 import { IS_ARTIFACT } from './env';
 import { CSV_KINDS, csvRows, toDelimited, type CsvKind } from './exportCsv';
 import { exportAll, importAll, tableStats, wipeAll } from '@/core/db/backup';
-import { recentActivity } from '@/core/db/meta';
+import { recentActivity, setMeta } from '@/core/db/meta';
 import { toLocalDate } from '@/core/time/dates';
 import { Button, Card } from '@/ui/components';
 
@@ -149,6 +149,7 @@ export function DataCard() {
 
   async function handleExport() {
     const backup = await exportAll(db);
+    await setMeta(db, 'lastBackupAt', toLocalDate());
     if (IS_ARTIFACT) {
       return copy(JSON.stringify(backup), 'Копия в буфере обмена — вставьте её в текстовый файл и сохраните с расширением .json.', 'Скопируйте текст вручную и сохраните в файл .json');
     }

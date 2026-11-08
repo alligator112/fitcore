@@ -260,3 +260,109 @@
   width: auto;
   flex: 1 1 180px;
 }
+
+/* ───────── Единый стиль: цвета олимпийских блинов только для данных ───────── */
+.page-title {
+  font-family: var(--font-display);
+  font-size: clamp(21px, 5.6vw, 27px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.ring-label,
+.big-line {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.ring-label {
+  font-size: 20px;
+}
+.macro-over {
+  color: var(--warn);
+  font-weight: 600;
+}
+.insight-actions {
+  gap: 2px;
+  margin-left: -8px;
+}
+.insight-actions .btn {
+  min-height: 36px;
+  padding: 0 8px;
+  font-size: 14px;
+}
+.idea {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+.idea .entry-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.muscles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+/* Калькулятор блинов: штанга сбоку */
+.barbell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 112px;
+  padding-left: 16px;
+  overflow-x: auto;
+}
+.barbell-sleeve {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 10px;
+  transform: translateY(-50%);
+  background: var(--muted);
+  border-radius: 2px;
+}
+.barbell-collar {
+  position: relative;
+  flex: none;
+  width: 12px;
+  height: 26px;
+  border-radius: 2px;
+  background: var(--text);
+}
+.disc {
+  position: relative;
+  flex: none;
+  width: 18px;
+  border-radius: 4px;
+}
+.disc-25 { height: 108px; background: #d3302b; }
+.disc-20 { height: 108px; background: #1d5fd6; }
+.disc-15 { height: 94px; background: #e3a400; }
+.disc-10 { height: 80px; background: #1f9d58; }
+.disc-5 { height: 62px; background: #f4f5f6; border: 1px solid #aeb5be; }
+.disc-2_5 { height: 48px; width: 12px; background: #2f353d; }
+.disc-1_25 { height: 40px; width: 10px; background: #8d96a1; }
+.plate-line {
+  margin: 0;
+}
+.warmup {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.warmup li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}

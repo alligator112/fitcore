@@ -86,6 +86,7 @@ function ctx(over: Partial<RuleContext> = {}): RuleContext {
     checkins: [],
     adaptive: null,
     lastMeasurement: addDays(TODAY, -3),
+    lastBackup: addDays(TODAY, -3),
     ...over,
   };
 }

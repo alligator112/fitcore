@@ -3,6 +3,7 @@
  * через сервисы модулей. Сам ничего в чужих данных не меняет: изменение (например, новая норма)
  * применяет модуль-владелец, когда пользователь нажал «Применить».
  */
+import { getMeta } from '@/core/db/meta';
 import type { EventBus } from '@/core/events/bus';
 import type { FitDB } from '@/core/db/database';
 import type { Repositories } from '@/core/db/repository';
@@ -110,6 +111,7 @@ export class AnalyticsService {
       checkins: await this.deps.checkins(userId, addDays(today, -21), today),
       adaptive,
       lastMeasurement: await this.lastMeasurement(userId),
+      lastBackup: (await getMeta<LocalDate>(this.db, 'lastBackupAt')) ?? null,
     };
   }
 

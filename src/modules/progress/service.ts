@@ -37,7 +37,7 @@ export interface ProgressDeps {
   nutritionRange(userId: string, from: LocalDate, to: LocalDate): Promise<RangeDay[]>;
   workouts(userId: string, from: LocalDate, to: LocalDate): Promise<WorkoutSummaryLite[]>;
   frequentExercises(userId: string, from: LocalDate, to: LocalDate, limit: number): Promise<Exercise[]>;
-  exerciseBest(userId: string, exerciseId: string): Promise<{ date: LocalDate; bestE1rm: number | null }[]>;
+  exerciseBest(userId: string, exerciseId: string, from?: LocalDate): Promise<{ date: LocalDate; bestE1rm: number | null }[]>;
   checkins(userId: string, from: LocalDate, to: LocalDate): Promise<DailyCheckin[]>;
 }
 
@@ -145,7 +145,7 @@ export class ProgressService {
     const list = await this.deps.frequentExercises(userId, from, today, 6);
     return Promise.all(
       list.map(async (exercise) => {
-        const points = (await this.deps.exerciseBest(userId, exercise.id))
+        const points = (await this.deps.exerciseBest(userId, exercise.id, from))
           .filter((p) => p.bestE1rm !== null && p.date >= from)
           .map((p) => ({ date: p.date, value: p.bestE1rm! }))
           .sort((a, b) => a.date.localeCompare(b.date));

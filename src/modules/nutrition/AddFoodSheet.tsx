@@ -61,6 +61,13 @@ function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; 
 
   const [canPhoto, setCanPhoto] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
+  const [describing, setDescribing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [description, setDescription] = useState<string | null>(null);
+  const backFromAi = () => {
+    setPhoto(null);
+    setDescription(null);
+  };
   const photoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -71,21 +78,24 @@ function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; 
     };
   }, []);
 
-  const title = photo ? 'Еда по фото' : creating ? 'Новый продукт' : selected ? selected.option.name : 'Добавить еду';
+  const title = photo ? 'Еда по фото' : description ? 'Еда словами' : creating ? 'Новый продукт' : selected ? selected.option.name : 'Добавить еду';
 
   return (
     <Sheet open onClose={onClose} title={title}>
-      {photo ? (
+      {photo || description ? (
         <PhotoFood
           file={photo}
+          description={description}
           userId={userId}
           date={date}
           mealType={mealType}
           onMealType={setMealType}
-          onBack={() => setPhoto(null)}
+          onBack={backFromAi}
           onAdded={(message) => {
             setAdded(message);
-            setPhoto(null);
+            backFromAi();
+            setDraft('');
+            setDescribing(false);
           }}
         />
       ) : creating ? (
@@ -118,9 +128,30 @@ function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; 
         <div className="sheet-form">
           {canPhoto && (
             <>
-              <Button variant="secondary" icon="camera" onClick={() => photoInput.current?.click()}>
-                Еда по фото
-              </Button>
+              <div className="btn-row tight">
+                <Button variant="secondary" icon="camera" onClick={() => photoInput.current?.click()}>
+                  Еда по фото
+                </Button>
+                <Button variant="secondary" onClick={() => setDescribing((v) => !v)} aria-expanded={describing}>
+                  Описать словами
+                </Button>
+              </div>
+              {describing && (
+                <div className="photo-hint">
+                  <textarea
+                    className="input"
+                    rows={2}
+                    aria-label="Что вы съели"
+                    placeholder="Два яйца, тост с маслом и кофе с молоком"
+                    maxLength={1000}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                  />
+                  <Button disabled={!draft.trim()} onClick={() => setDescription(draft.trim())}>
+                    Посчитать
+                  </Button>
+                </div>
+              )}
               <input
                 ref={photoInput}
                 type="file"

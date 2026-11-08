@@ -62,7 +62,8 @@ function Workouts({ onPrograms }: { onPrograms: () => void }) {
   const userId = useUserId();
   const active = useDbQuery(() => trainingService.active(userId), [userId]);
   const program = useDbQuery(() => programService.active(userId), [userId]);
-  const history = useDbQuery(() => trainingService.history(userId), [userId]);
+  const [historyLimit, setHistoryLimit] = useState(10);
+  const history = useDbQuery(() => trainingService.history(userId, historyLimit), [userId, historyLimit]);
   return (
     <div className="grid">
       <ProgramTodayCard />
@@ -96,7 +97,7 @@ function Workouts({ onPrograms }: { onPrograms: () => void }) {
       </Card>
 
       <Card className="span-2" title="История" testId="history">
-        {history && history.length ? (
+        {!history ? null : history.length ? (
           <ul className="entries">
             {history.map((h) => (
               <li key={h.session.id}>
@@ -115,6 +116,11 @@ function Workouts({ onPrograms }: { onPrograms: () => void }) {
           </ul>
         ) : (
           <p className="muted">Завершённые тренировки появятся здесь.</p>
+        )}
+        {history && history.length >= historyLimit && (
+          <Button variant="ghost" onClick={() => setHistoryLimit((n) => n + 20)}>
+            Показать ещё
+          </Button>
         )}
       </Card>
     </div>

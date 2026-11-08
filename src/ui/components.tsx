@@ -67,7 +67,7 @@ export function ProgressRing({
   stroke = 12,
   label,
   sublabel,
-  color = 'var(--accent)',
+  color = 'var(--plate-progress)',
 }: {
   value: number;
   max: number | null;
@@ -77,7 +77,10 @@ export function ProgressRing({
   sublabel?: ReactNode;
   color?: string;
 }) {
-  const r = (size - stroke) / 2;
+  // Диск штанги: резиновый блин, по ободу — прогресс, в центре — значение.
+  const rim = 5;
+  const r = (size - stroke) / 2 - rim;
+  const hub = r - stroke / 2 - 4;
   const c = 2 * Math.PI * r;
   const ratio = max && max > 0 ? Math.min(value / max, 1) : 0;
   const over = max !== null && max > 0 && value > max;
@@ -91,20 +94,22 @@ export function ProgressRing({
       aria-valuemax={max ?? undefined}
     >
       <svg width={size} height={size}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={size / 2} fill="var(--plate)" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--plate-track)" strokeWidth={stroke} />
         {/* при нуле дугу не рисуем: скруглённый край даёт лишнюю точку */}
         {ratio > 0 && <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={over ? 'var(--warn)' : color}
+          stroke={over ? 'var(--plate-over)' : color}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={`${c * ratio} ${c}`}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
           style={{ transition: 'stroke-dasharray .4s ease' }}
         />}
+        <circle cx={size / 2} cy={size / 2} r={hub} fill="var(--surface)" />
       </svg>
       <div className="ring-center">
         <span className="ring-label">{label}</span>
@@ -117,6 +122,7 @@ export function ProgressRing({
 // ───────── Полоса макронутриента ─────────
 export function MacroBar({ label, value, max, color }: { label: string; value: number; max: number | null; color: string }) {
   const ratio = max && max > 0 ? Math.min(value / max, 1) : 0;
+  const extra = max && value > max ? Math.round(value - max) : 0;
   return (
     <div className="macro">
       <div className="macro-row">
@@ -124,6 +130,7 @@ export function MacroBar({ label, value, max, color }: { label: string; value: n
         <span className="macro-val">
           {Math.round(value)}
           <span className="muted"> / {max ? Math.round(max) : '—'} г</span>
+          {extra > 0 && <span className="macro-over"> +{extra}</span>}
         </span>
       </div>
       <div className="bar">

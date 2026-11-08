@@ -8,6 +8,7 @@ import type { FitDB } from '@/core/db/database';
 import type { Repositories } from '@/core/db/repository';
 import type { Exercise, PersonalRecord, WorkoutExercise, WorkoutSession, WorkoutSet } from '@/core/db/schemas';
 import { bestE1RM, isWorkingSet, volumeKg, workingSetsCount } from '@/core/calc/strength';
+import { GROUP_LABEL, GROUP_OF } from './programs/validate';
 import { matchScore } from '@/core/text';
 import type { LocalDate } from '@/core/time/dates';
 import { currentRecords, recordTimeline, type RecordPoint, type SessionSets } from './records';
@@ -191,12 +192,12 @@ export class TrainingService {
 
   /** Все выполненные тренировки пользователя с этим упражнением (кроме excludeSessionId). */
   /** Тренировки с упражнением, новые первыми. limit — чтобы не читать подходы всей истории, когда нужна только последняя. */
-  private async exerciseSessions(userId: string, exerciseId: string, excludeSessionId?: string, limit = Infinity): Promise<{ session: WorkoutSession; sets: WorkoutSet[] }[]> {
+  private async exerciseSessions(userId: string, exerciseId: string, excludeSessionId?: string, limit = Infinity, from?: LocalDate): Promise<{ session: WorkoutSession; sets: WorkoutSet[] }[]> {
     const wes = await this.repos.workoutExercises.where('exerciseId', exerciseId);
     const sessions = await this.db.workoutSessions.bulkGet([...new Set(wes.map((w) => w.sessionId))]);
     const okSessions = new Map(
       sessions
-        .filter((s): s is WorkoutSession => Boolean(s && !s.deletedAt && s.userId === userId && s.status === 'completed' && s.id !== excludeSessionId))
+        .filter((s): s is WorkoutSession => Boolean(s && !s.deletedAt && s.userId === userId && s.status === 'completed' && s.id !== excludeSessionId && (!from || s.localDate >= from)))
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
         .slice(0, limit)
         .map((s) => [s.id, s]),
@@ -204,7 +205,11 @@ export class TrainingService {
     const relevant = wes.filter((w) => okSessions.has(w.sessionId));
     const sets = relevant.length ? await this.db.workoutSets.where('workoutExerciseId').anyOf(relevant.map((w) => w.id)).filter((s) => !s.deletedAt).toArray() : [];
     const byExercise = new Map<string, WorkoutSet[]>();
-    for (const s of sets) byExercise.set(s.workoutExerciseId, [...(byExercise.get(s.workoutExerciseId) ?? []), s]);
+    for (const s of sets) {
+      const list = byExercise.get(s.workoutExerciseId);
+      if (list) list.push(s);
+      else byExercise.set(s.workoutExerciseId, [s]);
+    }
     const bySession = new Map<string, WorkoutSet[]>();
     for (const w of relevant) {
       const own = (byExercise.get(w.id) ?? []).sort((a, b) => a.setIndex - b.setIndex);
@@ -470,8 +475,8 @@ export class TrainingService {
   }
 
   /** Лучший расчётный максимум по тренировкам, новые первыми (для графиков и правил аналитики). */
-  async exerciseBest(userId: string, exerciseId: string): Promise<{ date: LocalDate; bestE1rm: number | null }[]> {
-    const list = await this.exerciseSessions(userId, exerciseId);
+  async exerciseBest(userId: string, exerciseId: string, from?: LocalDate): Promise<{ date: LocalDate; bestE1rm: number | null }[]> {
+    const list = await this.exerciseSessions(userId, exerciseId, undefined, Infinity, from);
     return list.map((x) => ({ date: x.session.localDate, bestE1rm: bestE1RM(x.sets.filter(isWorkingSet)) }));
   }
 
@@ -570,6 +575,31 @@ export class TrainingService {
     const ids = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
     const rows = (await this.db.exercises.bulkGet(ids)).filter((e): e is Exercise => Boolean(e && e.trackingType === 'weight_reps'));
     return rows.slice(0, limit);
+  }
+
+  /** Рабочие подходы по группам мышц: основная мышца — 1, вспомогательная — 0,5. */
+  async muscleSets(userId: string, from: LocalDate, to: LocalDate): Promise<{ group: string; label: string; sets: number }[]> {
+    const sessions = await this.db.workoutSessions
+      .where('[userId+localDate]')
+      .between([userId, from], [userId, to], true, true)
+      .filter((s) => !s.deletedAt && s.status === 'completed')
+      .toArray();
+    const totals = new Map<string, number>();
+    if (sessions.length) {
+      const wes = await this.db.workoutExercises.where('sessionId').anyOf(sessions.map((s) => s.id)).filter((w) => !w.deletedAt).toArray();
+      const sets = wes.length ? await this.db.workoutSets.where('workoutExerciseId').anyOf(wes.map((w) => w.id)).filter((s) => !s.deletedAt && isWorkingSet(s)).toArray() : [];
+      const exercises = new Map((await this.db.exercises.bulkGet([...new Set(wes.map((w) => w.exerciseId))])).filter((e): e is Exercise => Boolean(e)).map((e) => [e.id, e]));
+      const exerciseOf = new Map(wes.map((w) => [w.id, exercises.get(w.exerciseId)]));
+      for (const s of sets) {
+        const ex = exerciseOf.get(s.workoutExerciseId);
+        if (!ex || ex.trackingType === 'distance_time' || ex.movementPattern === 'cardio') continue;
+        const main = GROUP_OF[ex.primaryMuscle];
+        if (main) totals.set(main, (totals.get(main) ?? 0) + 1);
+        const extra = new Set(ex.secondaryMuscles.map((m) => GROUP_OF[m]).filter((g): g is string => Boolean(g) && g !== main));
+        for (const g of extra) totals.set(g, (totals.get(g) ?? 0) + 0.5);
+      }
+    }
+    return Object.entries(GROUP_LABEL).map(([group, label]) => ({ group, label, sets: totals.get(group) ?? 0 }));
   }
 
   /** Рабочие подходы за период по типам движений: жимы, тяги, приседы/выпады, наклоны (для анализа баланса). */

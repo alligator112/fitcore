@@ -1,7 +1,8 @@
+import { MAX_WEEKLY, MIN_WEEKLY } from '@/modules/training/programs/validate';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useDbQuery } from '@/app/useDbQuery';
-import { checkinService, profileService, progressService } from '@/app/services';
+import { checkinService, profileService, progressService, trainingService } from '@/app/services';
 import { useUserId } from '@/app/RequireUser';
 import { formatNumber } from '@/core/calc/units';
 import { addDays } from '@/core/time/dates';
@@ -204,6 +205,7 @@ function Strength() {
   }
   return (
     <div className="grid">
+      <MuscleVolume />
       {data.map((s) => (
         <Card key={s.exercise.id} title={<Link to={`/training/exercise/${s.exercise.id}`} className="link-plain">{s.exercise.name}</Link>} testId="strength-card">
           <p className="muted small">
@@ -214,6 +216,39 @@ function Strength() {
         </Card>
       ))}
     </div>
+  );
+}
+
+/** Хватает ли нагрузки каждой группе мышц: те же границы, что у проверки программ. */
+function MuscleVolume() {
+  const userId = useUserId();
+  const today = profileService.today();
+  const rows = useDbQuery(() => trainingService.muscleSets(userId, addDays(today, -6), today), [userId, today]);
+  if (!rows) return null;
+  const scale = Math.max(MAX_WEEKLY, ...rows.map((r) => r.sets));
+  return (
+    <Card className="span-2" title="Подходы на мышцы за 7 дней" testId="muscle-volume">
+      <ul className="muscles">
+        {rows.map((r) => (
+          <li key={r.group}>
+            <div className="macro-row">
+              <span className="macro-label">{r.label}</span>
+              <span className="macro-val">
+                {formatNumber(r.sets, 1)}
+                {r.sets > 0 && r.sets < MIN_WEEKLY && <span className="muted"> мало</span>}
+                {r.sets > MAX_WEEKLY && <span className="macro-over"> много</span>}
+              </span>
+            </div>
+            <div className="bar">
+              <div className="bar-fill" style={{ width: `${(r.sets / scale) * 100}%`, background: 'var(--carbs)' }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small hint">
+        Для роста обычно хватает {MIN_WEEKLY}–{MAX_WEEKLY} подходов в неделю. Вспомогательная мышца считается за половину подхода.
+      </p>
+    </Card>
   );
 }
 

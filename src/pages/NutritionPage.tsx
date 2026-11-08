@@ -13,7 +13,7 @@ import { FoodForm } from '@/modules/nutrition/FoodForm';
 import { MealMenuSheet } from '@/modules/nutrition/MealMenuSheet';
 import { RecipeSheet } from '@/modules/nutrition/RecipeForm';
 import { WeekChart } from '@/modules/nutrition/WeekChart';
-import { MEAL_LABEL, type MealTypeKey } from '@/modules/nutrition/calc';
+import { MEAL_LABEL, defaultMealType, type MealTypeKey } from '@/modules/nutrition/calc';
 import { summarizeRange, type DayView } from '@/modules/nutrition/service';
 
 type Tab = 'diary' | 'foods' | 'recipes';
@@ -48,6 +48,35 @@ function dayLabel(date: string, today: string): string {
   if (date === addDays(today, 1)) return 'Завтра';
   const s = formatRuDate(date);
   return s[0]!.toUpperCase() + s.slice(1);
+}
+
+/** Подсказка, только когда белка реально не хватает и калории ещё есть. */
+function ProteinIdeas({ userId, date }: { userId: string; date: string }) {
+  const ideas = useDbQuery(() => nutritionService.proteinIdeas(userId, date), [userId, date]);
+  if (!ideas?.length) return null;
+  return (
+    <Card className="span-2" title="Чем добрать белок" testId="protein-ideas">
+      <ul className="entries">
+        {ideas.map((i) => (
+          <li key={i.id} className="idea">
+            <span className="entry-name">
+              <strong>{i.name}</strong>
+              <span className="muted small">
+                {formatNumber(i.grams)} г: белок +{i.proteinG} г, {formatNumber(i.kcal)} ккал
+              </span>
+            </span>
+            <Button
+              variant="secondary"
+              aria-label={`В дневник: ${i.name}`}
+              onClick={() => void nutritionService.addEntry(userId, { date, mealType: defaultMealType(new Date().getHours()), ref: { kind: 'food', id: i.id }, grams: i.grams })}
+            >
+              В дневник
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
 }
 
 // ───────────────────────── Дневник ─────────────────────────
@@ -87,6 +116,7 @@ function Diary() {
       </div>
 
       {day && <DaySummary day={day} />}
+      {date === today && <ProteinIdeas userId={userId} date={date} />}
 
       {empty && yesterday && yesterday.totals.kcal > 0 && (
         <Card className="span-2">

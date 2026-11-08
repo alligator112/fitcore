@@ -56,10 +56,12 @@ export function parseRecognition(raw: unknown): Recognition {
   return { items, note };
 }
 
-export function buildPrompt(hint: string): string {
+export function buildPrompt(hint: string, description?: string): string {
   const clean = hint.trim().slice(0, 300);
   return [
-    'На изображении — еда, которую человек собирается записать в дневник питания. Оцени, что на нём и сколько это весит.',
+    description
+      ? `Человек описал словами, что съел: «${description.trim().slice(0, 1000)}». Оцени состав и вес. Если вес не указан, бери обычную порцию.`
+      : 'На изображении — еда, которую человек собирается записать в дневник питания. Оцени, что на нём и сколько это весит.',
     '',
     'Правила:',
     '- Разные продукты на тарелке — отдельными строками (гречка, котлета, салат). Цельное блюдо (суп, плов, пицца) — одной строкой.',
@@ -77,7 +79,7 @@ export function buildPrompt(hint: string): string {
 }
 
 interface SampleApi {
-  json(input: string, options: { images: Blob[]; signal?: AbortSignal; modelTier: 'default'; cache: false }): Promise<unknown>;
+  json(input: string, options: { images?: Blob[]; signal?: AbortSignal; modelTier: 'default'; cache: false }): Promise<unknown>;
   limits(): Promise<{ images?: unknown }>;
 }
 
@@ -145,12 +147,20 @@ const ERROR_TEXT: Record<string, string> = {
 /** Отменённый запрос (закрыли окно, распознали заново): показывать нечего. */
 export const CANCELLED = 'cancelled';
 
-export async function recognizeFood(image: Blob, hint: string, signal?: AbortSignal): Promise<Recognition> {
+export function recognizeFood(image: Blob, hint: string, signal?: AbortSignal): Promise<Recognition> {
+  return ask(buildPrompt(hint), [image], signal);
+}
+
+export function recognizeText(description: string, hint: string, signal?: AbortSignal): Promise<Recognition> {
+  return ask(buildPrompt(hint, description), undefined, signal);
+}
+
+async function ask(prompt: string, images: Blob[] | undefined, signal?: AbortSignal): Promise<Recognition> {
   const api = await loadSample();
   if (!api) throw new PhotoError(`Распознавание здесь недоступно. ${MANUAL}`);
   let raw: unknown;
   try {
-    raw = await api.json(buildPrompt(hint), { images: [image], signal, modelTier: 'default', cache: false });
+    raw = await api.json(prompt, { ...(images ? { images } : {}), signal, modelTier: 'default', cache: false });
   } catch (e) {
     const code = (e as { code?: string } | null)?.code ?? '';
     if (code === CANCELLED) throw new PhotoError(CANCELLED);

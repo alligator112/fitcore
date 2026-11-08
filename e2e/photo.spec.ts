@@ -11,8 +11,8 @@ async function stubClaude(page: Page, replies: Reply[]) {
     w.__calls = calls;
     const api = {
       limits: async () => ({ images: { maxCount: 5, maxInputBytes: 10_000_000, mediaTypes: ['image/jpeg'] } }),
-      json: async (prompt: string, o: { images: Blob[] }) => {
-        calls.push({ prompt, types: o.images.map((b) => b.type) });
+      json: async (prompt: string, o: { images?: Blob[] }) => {
+        calls.push({ prompt, types: (o.images ?? []).map((b) => b.type) });
         const r = queue.shift() as Reply;
         if ('error' in r) throw { code: r.error, message: r.error };
         return r;
@@ -51,7 +51,7 @@ test.describe('Еда по фото', () => {
     await expect(sheet.getByTestId('photo-total')).toContainText('Б 69,6');
 
     await sheet.getByRole('button', { name: 'Добавить в дневник' }).click();
-    await expect(page.getByRole('dialog', { name: 'Добавить еду' }).getByRole('status')).toContainText('Добавлено по фото: позиций: 2, 528 ккал → обед');
+    await expect(page.getByRole('dialog', { name: 'Добавить еду' }).getByRole('status')).toContainText('Добавлено: позиций: 2, 528 ккал → обед');
     await page.getByRole('button', { name: 'Готово' }).click();
 
     const lunch = page.getByTestId('meal-lunch');

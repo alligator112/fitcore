@@ -10,6 +10,7 @@ import { Button, Card, PageHeader, Sheet } from '@/ui/components';
 import { ExercisePickerSheet } from '@/modules/training/ExercisePicker';
 import { SetRow, setColumns } from '@/modules/training/SetRow';
 import { useRestTimer } from '@/modules/training/RestTimer';
+import { PlateCalculator } from '@/modules/training/PlateCalculator';
 import { RECORD_LABEL, formatDuration } from '@/modules/training/labels';
 import { formatSets } from '@/modules/training/format';
 import type { ExerciseBlock, WorkoutSummary } from '@/modules/training/service';
@@ -174,7 +175,10 @@ export function WorkoutPage() {
 
 function BlockCard({ block, userId, onCompleted, onReplace }: { block: ExerciseBlock; userId: string; onCompleted: () => void; onReplace: () => void }) {
   const [menu, setMenu] = useState(false);
+  const [plates, setPlates] = useState(false);
   const tracking = block.exercise.trackingType;
+  const usesBar = tracking === 'weight_reps' && ['barbell', 'smith', 'trap_bar', 'ez_bar'].includes(block.exercise.equipment);
+  const barWeight = block.sets.find((s) => s.weightKg)?.weightKg ?? block.previous?.sets[0]?.weightKg ?? null;
   const cols = setColumns(tracking);
   const prev = block.previous ? formatSets(block.previous.sets, tracking) : null;
   return (
@@ -223,6 +227,12 @@ function BlockCard({ block, userId, onCompleted, onReplace }: { block: ExerciseB
       <Button variant="ghost" icon="plus" onClick={() => trainingService.addSet(userId, block.we.id)} aria-label={`Добавить подход: ${block.exercise.name}`}>
         Подход
       </Button>
+      {usesBar && (
+        <Button variant="ghost" onClick={() => setPlates(true)} aria-label={`Блины и разминка: ${block.exercise.name}`}>
+          Блины и разминка
+        </Button>
+      )}
+      {plates && <PlateCalculator name={block.exercise.name} initialKg={barWeight} onClose={() => setPlates(false)} />}
     </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { forecastGoal } from '@/modules/progress/forecast';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDbQuery } from '@/app/useDbQuery';
@@ -20,6 +21,20 @@ import { useUserId } from '@/app/RequireUser';
 import { WeightSheet } from '@/modules/profile/sheets';
 
 /** Главный экран: питание за день против нормы, вес и тренд. Тренировки подключатся на этапах 4–5. */
+function GoalLine(p: { currentKg: number; targetKg: number | null; weeklyRateKg: number | null; today: string }) {
+  const f = forecastGoal(p);
+  if (!f || p.targetKg === null) return null;
+  const target = `${formatNumber(p.targetKg, 1)} кг`;
+  if (f.state === 'reached') return <p className="small" data-testid="goal-forecast">Цель {target} достигнута.</p>;
+  const sameYear = f.date.slice(0, 4) === p.today.slice(0, 4);
+  const when = new Date(`${f.date}T00:00:00Z`).toLocaleDateString('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
+  return (
+    <p className="small" data-testid="goal-forecast">
+      Цель {target} при таком темпе: к {when}
+    </p>
+  );
+}
+
 export function TodayPage() {
   const userId = useUserId();
   const state = useProfileState(userId);
@@ -65,6 +80,7 @@ export function TodayPage() {
               <p className="big-line" data-testid="today-weight-value">
                 {formatNumber(weight.latest.value, 1)} кг
               </p>
+              <GoalLine currentKg={weight.trendKg ?? weight.latest.value} targetKg={state.activeGoal?.targetWeightKg ?? null} weeklyRateKg={rate} today={today} />
               <p className="muted small">
                 {weight.entries.length > 1 && weight.trendKg !== null ? (
                   <>

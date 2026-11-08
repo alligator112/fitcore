@@ -9,6 +9,7 @@ import type { Repositories } from '@/core/db/repository';
 import type { Food, FoodPortion, Meal, MealItem, MealTemplate, Recipe, RecipeIngredient } from '@/core/db/schemas';
 import { addDays, dateRange, isLocalDate, nowIso, type LocalDate } from '@/core/time/dates';
 import { targetsForDay } from '../profile/targets';
+import { suggestFoods, type FoodIdea } from './suggest';
 import {
   MEAL_ORDER,
   ZERO,
@@ -281,6 +282,20 @@ export class NutritionService {
     const existing = (await this.mealsBetween(userId, date, date)).find((m) => m.mealType === mealType);
     if (existing) return existing;
     return this.repos.meals.create({ userId, localDate: date, mealType, occurredAt: nowIso(), note: null });
+  }
+
+  /** Что съесть, чтобы добрать белок на этот день: сначала привычное, затем лучшее из базы. */
+  async proteinIdeas(userId: string, date: LocalDate): Promise<FoodIdea[]> {
+    const day = await this.getDay(userId, date);
+    if (!day.target) return [];
+    const left = { kcal: day.target.kcal - day.totals.kcal, proteinG: day.target.proteinG - day.totals.proteinG };
+    if (left.proteinG < 15) return [];
+    const [recent, foods] = await Promise.all([this.recent(userId, 20), this.db.foods.filter((f) => this.canUse(f, userId)).toArray()]);
+    const leanFirst = [...foods].sort((a, b) => b.protein100 / Math.max(b.kcal100, 1) - a.protein100 / Math.max(a.kcal100, 1));
+    return suggestFoods(left, [
+      ...recent.filter((r) => r.kind === 'food').map((r) => ({ id: r.id, name: r.name, per100: r.per100 })),
+      ...leanFirst.map((f) => ({ id: f.id, name: f.name, per100: f })),
+    ]);
   }
 
   async addEntry(userId: string, e: { date: LocalDate; mealType: MealTypeKey; ref: FoodRef; grams: number }): Promise<MealItem> {
