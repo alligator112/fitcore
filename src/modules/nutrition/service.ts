@@ -93,7 +93,7 @@ export interface RecipeInput {
 
 export class NutritionError extends Error {}
 
-const MAX_GRAMS = 5000;
+export const MAX_GRAMS = 5000;
 const MAX_DAYS_AHEAD = 7;
 
 export class NutritionService {
@@ -200,6 +200,7 @@ export class NutritionService {
     const items = await this.itemsOf(meals.map((m) => m.id));
     const map = new Map<string, { count: number; lastGrams: number; last: string }>();
     for (const i of items) {
+      if (!i.foodId && !i.recipeId) continue; // записи по фото не связаны со справочником
       const key = i.foodId ? `food:${i.foodId}` : `recipe:${i.recipeId}`;
       const stamp = `${dateOf.get(i.mealId)}|${i.createdAt}`;
       const cur = map.get(key);
@@ -298,6 +299,34 @@ export class NutritionService {
       });
       await this.bus.publish('MealLogged', { mealId: meal.id }, { userId, localDate: e.date });
       return item;
+    });
+  }
+
+  /** Записать блюда, распознанные по фото, одной транзакцией. КБЖУ хранятся в записи, справочник не меняется. */
+  async addFromPhoto(
+    userId: string,
+    e: { date: LocalDate; mealType: MealTypeKey; items: { name: string; grams: number; per100: Per100 }[] },
+  ): Promise<MealItem[]> {
+    if (!e.items.length) throw new NutritionError('Нечего добавлять');
+    for (const i of e.items) this.checkGrams(i.grams);
+    await this.checkDate(userId, e.date);
+    return atomic(this.db, this.bus, async () => {
+      const meal = await this.mealFor(userId, e.date, e.mealType);
+      const created: MealItem[] = [];
+      for (const i of e.items) {
+        created.push(
+          await this.repos.mealItems.create({
+            mealId: meal.id,
+            foodId: null,
+            recipeId: null,
+            grams: Math.round(i.grams * 10) / 10,
+            nameSnapshot: i.name,
+            ...scale(i.per100, i.grams),
+          }),
+        );
+      }
+      await this.bus.publish('MealLogged', { mealId: meal.id }, { userId, localDate: e.date });
+      return created;
     });
   }
 

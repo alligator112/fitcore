@@ -177,8 +177,9 @@ export const MealItemSchema = baseEntity
     fatG: zNonNeg,
     carbsG: zNonNeg,
   })
-  .refine((v) => (v.foodId === null) !== (v.recipeId === null), {
-    message: 'Должен быть указан либо продукт, либо рецепт',
+  // оба null — разовая запись по фото: КБЖУ хранятся в самой записи, в справочник она не попадает
+  .refine((v) => v.foodId === null || v.recipeId === null, {
+    message: 'Запись не может ссылаться и на продукт, и на рецепт',
   });
 
 /** Шаблон приёма пищи: сохранённый набор продуктов («мой обычный завтрак»). Схема v2. */

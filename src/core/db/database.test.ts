@@ -78,8 +78,8 @@ describe('репозиторий: создание', () => {
     });
     const bad = {
       mealId: meal.id,
-      foodId: null,
-      recipeId: null,
+      foodId: meal.id,
+      recipeId: meal.id,
       grams: 100,
       nameSnapshot: 'Гречка',
       kcal: 110,
@@ -87,7 +87,7 @@ describe('репозиторий: создание', () => {
       fatG: 1,
       carbsG: 21,
     };
-    await expect(repos.mealItems.create(bad)).rejects.toThrow(/продукт, либо рецепт/);
+    await expect(repos.mealItems.create(bad)).rejects.toThrow(/и на продукт, и на рецепт/);
   });
 
   it('проверяет диапазоны (повторения min ≤ max)', async () => {

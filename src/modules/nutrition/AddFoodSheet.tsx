@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useDbQuery } from '@/app/useDbQuery';
 import { nutritionService } from '@/app/services';
 import { formatNumber } from '@/core/calc/units';
@@ -7,6 +7,8 @@ import { DecimalInput, Field } from '@/ui/forms';
 import { parseDecimal } from '../profile/validation';
 import { MEAL_LABEL, MEAL_ORDER, defaultMealType, scale, type MealTypeKey } from './calc';
 import { FoodForm } from './FoodForm';
+import { PhotoFood } from './photo/PhotoFood';
+import { photoAvailable } from './photo/recognize';
 import type { FoodOption } from './service';
 import type { FoodPortion } from '@/core/db/schemas';
 import { FOOD_CATEGORIES } from './seed/foods';
@@ -57,11 +59,36 @@ function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; 
     [userId, debounced],
   );
 
-  const title = creating ? 'Новый продукт' : selected ? selected.option.name : 'Добавить еду';
+  const [canPhoto, setCanPhoto] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void photoAvailable().then((ok) => alive && setCanPhoto(ok));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const title = photo ? 'Еда по фото' : creating ? 'Новый продукт' : selected ? selected.option.name : 'Добавить еду';
 
   return (
     <Sheet open onClose={onClose} title={title}>
-      {creating ? (
+      {photo ? (
+        <PhotoFood
+          file={photo}
+          userId={userId}
+          date={date}
+          mealType={mealType}
+          onMealType={setMealType}
+          onBack={() => setPhoto(null)}
+          onAdded={(message) => {
+            setAdded(message);
+            setPhoto(null);
+          }}
+        />
+      ) : creating ? (
         <FoodForm
           userId={userId}
           initialName={query}
@@ -89,6 +116,25 @@ function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; 
         />
       ) : (
         <div className="sheet-form">
+          {canPhoto && (
+            <>
+              <Button variant="secondary" icon="camera" onClick={() => photoInput.current?.click()}>
+                Еда по фото
+              </Button>
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/*"
+                hidden
+                aria-label="Снимок еды"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = ''; // чтобы тот же снимок можно было выбрать повторно
+                  if (f) setPhoto(f);
+                }}
+              />
+            </>
+          )}
           <input
             className="input"
             type="search"
