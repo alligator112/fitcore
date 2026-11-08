@@ -160,6 +160,7 @@ function Body() {
                   points={series[selected]!.map((r) => ({ date: r.localDate, value: r.value }))}
                   unit={MEASUREMENT_BY_TYPE[selected].unit}
                   label={`${MEASUREMENT_BY_TYPE[selected].label} по датам`}
+                  emptyText="График появится после второго замера."
                 />
               </>
             )}
@@ -463,10 +464,10 @@ function Wellbeing() {
         )}
       </Card>
       <Card title="Сон, часов">
-        <ProgressLine points={sleep} unit="ч" label="Сон по дням" />
+        <ProgressLine points={sleep} unit="ч" label="Сон по дням" emptyText="График появится после второй отметки сна." />
       </Card>
       <Card title="Энергия (1–5)">
-        <ProgressLine points={energy} unit="из 5" label="Энергия по дням" />
+        <ProgressLine points={energy} unit="из 5" label="Энергия по дням" emptyText="График появится после второй отметки энергии." />
       </Card>
       <CheckinSheet open={open} onClose={() => setOpen(false)} userId={userId} date={today} />
     </div>

@@ -61,7 +61,7 @@ describe('миграции схемы', () => {
 
   it('копия из версии 1 (без category) импортируется в версию 2', async () => {
     const db = createDatabase(`mig-${crypto.randomUUID()}`);
-    const report = await importAll(db, { format: 'fitcore-backup', schemaVersion: 1, exportedAt: at, tables: { foods: [oldFood] } }, { mode: 'replace' });
+    const report = await importAll(db, { format: 'fitcore-backup', schemaVersion: 1, exportedAt: at, tables: { foods: [oldFood] } }, { mode: 'merge' });
     expect(report.rejected).toEqual([]);
     expect((await db.foods.get(oldFood.id))?.category).toBeNull();
     await db.delete();

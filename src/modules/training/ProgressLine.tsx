@@ -8,9 +8,19 @@ const dm = (d: string) => `${Number(d.slice(8))}.${d.slice(5, 7)}`;
  * Одна серия → без легенды, заголовок карточки её называет. Линия 2px, маркеры 8px,
  * подсказка при наведении, таблица для доступности.
  */
-export function ProgressLine({ points, unit, label }: { points: { date: string; value: number }[]; unit: string; label: string }) {
+export function ProgressLine({
+  points,
+  unit,
+  label,
+  emptyText = 'График появится после второй тренировки с этим упражнением.',
+}: {
+  points: { date: string; value: number }[];
+  unit: string;
+  label: string;
+  emptyText?: string;
+}) {
   const [hover, setHover] = useState<number | null>(null);
-  if (points.length < 2) return <p className="muted small">График появится после второй тренировки с этим упражнением.</p>;
+  if (points.length < 2) return <p className="muted small">{emptyText}</p>;
   const W = 336;
   const H = 160;
   const pad = { l: 34, r: 10, t: 14, b: 22 };

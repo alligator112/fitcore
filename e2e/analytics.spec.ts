@@ -58,11 +58,11 @@ test.describe('Аналитика', () => {
     await goTo(page, 'Прогресс');
     await expect(page.getByRole('radio', { name: 'Отчёт' })).toHaveAttribute('aria-checked', 'true');
     const report = page.getByTestId('weekly-report');
-    await expect(page.getByTestId('report-week')).toContainText('26 октября — 1 ноября');
-    await expect(report).toContainText('ещё не пользовались');
-    await report.getByRole('button', { name: 'Следующая неделя' }).click();
     await expect(page.getByTestId('report-week')).toContainText('2 ноября — 8 ноября');
     await expect(page.getByTestId('report-kcal')).toContainText('220 ккал'); // 200 г гречки
     await expect(page.getByTestId('report-workouts')).toContainText('0');
+    await report.getByRole('button', { name: 'Предыдущая неделя' }).click();
+    await expect(page.getByTestId('report-week')).toContainText('26 октября — 1 ноября');
+    await expect(report).toContainText('За эту неделю записей нет');
   });
 });

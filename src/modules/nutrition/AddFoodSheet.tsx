@@ -9,7 +9,7 @@ import { MEAL_LABEL, MEAL_ORDER, defaultMealType, scale, type MealTypeKey } from
 import { FoodForm } from './FoodForm';
 import { PhotoFood } from './photo/PhotoFood';
 import { photoAvailable } from './photo/recognize';
-import type { FoodOption } from './service';
+import { MAX_GRAMS, type FoodOption } from './service';
 import type { FoodPortion } from '@/core/db/schemas';
 import { FOOD_CATEGORIES } from './seed/foods';
 
@@ -203,10 +203,14 @@ function AmountStep({
   const [grams, setGrams] = useState(String(option.lastGrams ?? portions[0]?.grams ?? 100).replace('.', ','));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const typeGrams = setGrams;
+  const typeGrams = (v: string) => {
+    setGrams(v);
+    setError(null);
+  };
 
   const g = parseDecimal(grams);
-  const preview = Number.isFinite(g) && g > 0 ? scale(option.per100, g) : null;
+  const tooMuch = g > MAX_GRAMS;
+  const preview = Number.isFinite(g) && g > 0 && !tooMuch ? scale(option.per100, g) : null;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -227,7 +231,7 @@ function AmountStep({
         На 100 г: {formatNumber(option.per100.kcal100)} ккал · Б {formatNumber(option.per100.protein100, 1)} · Ж {formatNumber(option.per100.fat100, 1)} · У{' '}
         {formatNumber(option.per100.carbs100, 1)}
       </p>
-      <Field label="Количество" error={error ?? undefined}>
+      <Field label="Количество" error={error ?? (tooMuch ? `Не больше ${MAX_GRAMS} г за раз` : undefined)}>
         {(fp) => <DecimalInput {...fp} suffix="г" value={grams} onChange={(e) => typeGrams(e.target.value)} autoFocus />}
       </Field>
       {portions.length > 0 && (

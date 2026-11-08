@@ -5,6 +5,7 @@ import { formatNumber } from '@/core/calc/units';
 import { Button, Segmented, Sheet } from '@/ui/components';
 import { DecimalInput, Field } from '@/ui/forms';
 import { parseDecimal } from '../profile/validation';
+import { MAX_GRAMS } from './service';
 import { MEAL_LABEL, MEAL_ORDER, rescale, type MealTypeKey } from './calc';
 
 /** Правка записи дневника: вес порции, приём пищи, удаление. */
@@ -18,7 +19,8 @@ function EntryForm({ item, initialMeal, userId, onClose }: { item: MealItem; ini
   const [mealType, setMealType] = useState(initialMeal);
   const [error, setError] = useState<string | null>(null);
   const g = parseDecimal(grams);
-  const preview = Number.isFinite(g) && g > 0 ? rescale(item, item.grams, g) : null;
+  const tooMuch = g > MAX_GRAMS;
+  const preview = Number.isFinite(g) && g > 0 && !tooMuch ? rescale(item, item.grams, g) : null;
 
   async function run(fn: () => Promise<void>) {
     try {
@@ -31,6 +33,7 @@ function EntryForm({ item, initialMeal, userId, onClose }: { item: MealItem; ini
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (tooMuch) return setError(`Не больше ${MAX_GRAMS} г за раз`);
     if (!preview) return setError('Укажите вес больше нуля');
     void run(() => nutritionService.updateEntry(userId, item.id, { grams: g, mealType }));
   }
@@ -39,7 +42,7 @@ function EntryForm({ item, initialMeal, userId, onClose }: { item: MealItem; ini
     <Sheet open onClose={onClose} title={item.nameSnapshot}>
       <form className="sheet-form" onSubmit={submit} noValidate>
         <Field label="Количество" error={error ?? undefined}>
-          {(fp) => <DecimalInput {...fp} suffix="г" value={grams} onChange={(e) => setGrams(e.target.value)} autoFocus />}
+          {(fp) => <DecimalInput {...fp} suffix="г" value={grams} onChange={(e) => { setGrams(e.target.value); setError(null); }} autoFocus />}
         </Field>
         <Segmented label="Приём пищи" value={mealType} onChange={setMealType} options={MEAL_ORDER.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} />
         <div className="amount-preview">

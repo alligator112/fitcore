@@ -26,9 +26,9 @@ function useSubmit() {
   async function run(fn: () => Promise<void>, onOk: () => void) {
     setBusy(true);
     setGeneral(null);
+    setErrors({}); // иначе старый текст ошибки заслоняет новый
     try {
       await fn();
-      setErrors({});
       onOk();
     } catch (e) {
       if (e instanceof ProfileValidationError) setErrors(e.fields);

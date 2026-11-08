@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { analyticsService } from '@/app/services';
 import { useDbQuery } from '@/app/useDbQuery';
 import { formatNumber } from '@/core/calc/units';
@@ -11,13 +11,24 @@ const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('ru-RU'
 
 /** Недельный отчёт: тренировки, питание, вес, рекорды, самочувствие и главные рекомендации. */
 export function WeeklyReport({ userId, today }: { userId: string; today: string }) {
-  const [offset, setOffset] = useState(1); // 1 — прошлая неделя, 0 — текущая
+  // В понедельник текущая неделя ещё пуста, поэтому показываем итоги прошлой; в остальные дни — текущую.
+  const isMonday = startOfWeek(today) === today;
+  const [offset, setOffsetRaw] = useState(isMonday ? 1 : 0); // 1 — прошлая неделя, 0 — текущая
+  const chosen = useRef(false);
+  const setOffset = (fn: (o: number) => number) => {
+    chosen.current = true;
+    setOffsetRaw(fn);
+  };
   const weekStart = addDays(startOfWeek(today), -7 * offset);
   // подготовка (запись сводок) — один раз при смене недели; сам отчёт — только чтение
   useEffect(() => {
     void analyticsService.prepareWeek(userId, weekStart).catch((e) => console.error('[report]', e));
   }, [userId, weekStart]);
   const r = useDbQuery(() => analyticsService.weeklyReport(userId, weekStart, { refresh: false }), [userId, weekStart]);
+  // прошлой недели в приложении ещё не было (новый пользователь) — сразу к текущей
+  useEffect(() => {
+    if (isMonday && offset === 1 && !chosen.current && r?.daysTracked === 0) setOffsetRaw(0);
+  }, [isMonday, offset, r?.daysTracked]);
 
   return (
     <div className="grid">
@@ -38,7 +49,7 @@ export function WeeklyReport({ userId, today }: { userId: string; today: string 
         {!r ? (
           <p className="muted">Собираем отчёт…</p>
         ) : r.daysTracked === 0 ? (
-          <p className="muted">В эту неделю вы ещё не пользовались приложением.</p>
+          <p className="muted">{offset === 0 ? 'На этой неделе записей пока нет.' : 'За эту неделю записей нет.'}</p>
         ) : (
           <div className="report">
             <section>

@@ -23,11 +23,25 @@ export class Aggregator {
     private deps: AggregatorDeps,
   ) {}
 
+  /**
+   * Запись сводок — строго по одной. Анализ и отчёт стартуют одновременно: оба видели, что сводки за
+   * день ещё нет, оба создавали строку, и второй падал на уникальном индексе. Анализ молча обрывался,
+   * а экран писал «Всё в порядке» (найдено при внешней проверке).
+   */
+  private queue: Promise<unknown> = Promise.resolve();
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn, fn);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
   /** Пересчитать сводку за день (создать или заменить). */
   async computeDay(userId: string, date: LocalDate, cache?: { weight?: Awaited<ReturnType<AggregatorDeps['weight']>> }): Promise<DailySummary> {
-    const row = await this.buildDay(userId, date, cache);
-    await this.db.dailySummaries.put(row);
-    return row;
+    return this.serial(async () => {
+      const row = await this.buildDay(userId, date, cache);
+      await this.db.dailySummaries.put(row);
+      return row;
+    });
   }
 
   /** Построить сводку дня без записи (для пакетного сохранения). */
@@ -75,11 +89,13 @@ export class Aggregator {
   /** Несколько дней — одной записью в базу: экран обновится один раз, а не на каждый день. */
   private async computeMany(userId: string, dates: LocalDate[]): Promise<DailySummary[]> {
     if (!dates.length) return [];
-    const weight = await this.deps.weight(userId);
-    const rows: DailySummary[] = [];
-    for (const d of dates) rows.push(await this.buildDay(userId, d, { weight }));
-    await this.db.dailySummaries.bulkPut(rows);
-    return rows;
+    return this.serial(async () => {
+      const weight = await this.deps.weight(userId);
+      const rows: DailySummary[] = [];
+      for (const d of dates) rows.push(await this.buildDay(userId, d, { weight }));
+      await this.db.dailySummaries.bulkPut(rows);
+      return rows;
+    });
   }
 
   /** Пересобрать сводки за период (например, после импорта или изменения веса — тренд меняется дальше по датам). */

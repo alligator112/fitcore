@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { nutritionService } from '@/app/services';
 import type { Food, FoodPortion } from '@/core/db/schemas';
 import { Button } from '@/ui/components';
@@ -33,6 +33,9 @@ export function FoodForm({
   const [portionRows, setPortionRows] = useState(portions.map((x) => ({ name: x.name, grams: str(x.grams) })));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // ошибка относится к прошлой попытке: как только поля поменялись, она устарела
+  useEffect(() => setError(null), [name, kcal, p, f, c, portionRows]);
 
   const values = { kcal100: parseDecimal(kcal), protein100: parseDecimal(p), fat100: parseDecimal(f), carbs100: parseDecimal(c) };
   const allNumbers = Object.values(values).every(Number.isFinite);

@@ -77,6 +77,13 @@ export async function importAll(
     });
   }
 
+  const total = Object.values(valid).reduce((a, rows) => a + rows.length, 0);
+  if (total === 0) throw new BackupFormatError('В файле нет данных, которые можно восстановить. Текущие данные не изменены.');
+  // Замена стирает базу: копия без профиля оставила бы человека ни с чем
+  if (opts.mode === 'replace' && !valid.users?.length) {
+    throw new BackupFormatError('В файле нет профиля пользователя: копия неполная или повреждена. Текущие данные не изменены.');
+  }
+
   await db.transaction('rw', TABLE_NAMES.map((n) => db.table(n)), async () => {
     if (opts.mode === 'replace') {
       for (const name of TABLE_NAMES) await db.table(name).clear();

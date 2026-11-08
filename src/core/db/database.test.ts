@@ -293,6 +293,8 @@ describe('экспорт и импорт', () => {
       importAll(db, { format: 'fitcore-backup', schemaVersion: SCHEMA_VERSION + 1, tables: {} }, { mode: 'replace' }),
     ).rejects.toThrow(/более новой версией/);
     await expect(importAll(db, null, { mode: 'replace' })).rejects.toBeInstanceOf(BackupFormatError);
+    await expect(importAll(db, { format: 'fitcore-backup', schemaVersion: 1, tables: {} }, { mode: 'replace' })).rejects.toThrow(/нет данных/);
+    await expect(importAll(db, { format: 'fitcore-backup', schemaVersion: 1, tables: { users: [{ bad: true }] } }, { mode: 'merge' })).rejects.toThrow(/нет данных/);
   });
 
   it('статистика таблиц не считает удалённые', async () => {

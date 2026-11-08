@@ -12,6 +12,20 @@ afterEach(async () => {
 const food = (name: string) => stableId(name);
 
 describe('дневные сводки', () => {
+  it('одновременный пересчёт одних и тех же дней не падает и не плодит строки', async () => {
+    w = await createWorld('2026-11-01');
+    const U = await w.onboard();
+    const to = w.today();
+    const from = addDays(to, -6);
+    await Promise.all([
+      w.analytics.aggregator.rebuild(U, from, to),
+      w.analytics.aggregator.rebuild(U, from, to),
+      w.analytics.aggregator.ensure(U, to, 7, from),
+      w.analytics.aggregator.computeDay(U, to),
+    ]);
+    expect(await w.db.dailySummaries.count()).toBe(7);
+  });
+
   it('собирают питание, норму, тренировку, вес и самочувствие; пересчитываются по событиям', async () => {
     w = await createWorld('2026-11-01');
     const off = w.withAnalyticsSubscriptions();

@@ -79,7 +79,10 @@ export function SetRow({
       setError('Введите число');
       return null;
     }
-    if (p.reps != null) p.reps = Math.round(p.reps);
+    if (p.reps != null && !Number.isInteger(p.reps)) {
+      setError('Повторы — целое число');
+      return null;
+    }
     if (p.durationSec != null) p.durationSec = Math.round(p.durationSec);
     return p;
   }
