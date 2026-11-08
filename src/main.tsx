@@ -1,21 +1,23 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { IS_ARTIFACT } from './app/env';
 import { AppShell } from './app/AppShell';
 import { RequireUser } from './app/RequireUser';
 import { TodayPage } from './pages/TodayPage';
-import { ProgressPage } from './pages/ProgressPage';
-import { TrainingPage } from './pages/TrainingPage';
-import { WorkoutPage } from './pages/WorkoutPage';
-import { ExercisePage } from './pages/ExercisePage';
-import { ProgramPage } from './pages/ProgramPage';
-import { ProgramBuilderPage } from './pages/ProgramBuilderPage';
-import { NutritionPage } from './pages/NutritionPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { OnboardingPage } from './pages/OnboardingPage';
 import { initTheme } from './ui/theme';
 import { db, ready } from './app/services';
+
+// Главный экран грузится сразу, остальные разделы — при первом переходе (service worker хранит их для офлайна).
+const ProgressPage = lazy(() => import('./pages/ProgressPage').then((m) => ({ default: m.ProgressPage })));
+const TrainingPage = lazy(() => import('./pages/TrainingPage').then((m) => ({ default: m.TrainingPage })));
+const WorkoutPage = lazy(() => import('./pages/WorkoutPage').then((m) => ({ default: m.WorkoutPage })));
+const ExercisePage = lazy(() => import('./pages/ExercisePage').then((m) => ({ default: m.ExercisePage })));
+const ProgramPage = lazy(() => import('./pages/ProgramPage').then((m) => ({ default: m.ProgramPage })));
+const ProgramBuilderPage = lazy(() => import('./pages/ProgramBuilderPage').then((m) => ({ default: m.ProgramBuilderPage })));
+const NutritionPage = lazy(() => import('./pages/NutritionPage').then((m) => ({ default: m.NutritionPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
 
 // В артефакте адрес страницы менять нельзя — переходы между разделами живут в памяти.
 const Router = IS_ARTIFACT ? MemoryRouter : BrowserRouter;
@@ -44,6 +46,7 @@ void db
   .then(() => createRoot(root).render(
   <StrictMode>
     <Router>
+      <Suspense fallback={null}>
       <Routes>
         <Route path="onboarding" element={<OnboardingPage />} />
         <Route
@@ -66,6 +69,7 @@ void db
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
+      </Suspense>
     </Router>
   </StrictMode>,
 ))

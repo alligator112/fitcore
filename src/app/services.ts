@@ -62,7 +62,7 @@ export const progressService = new ProgressService(db, repos, bus, {
   nutritionRange: (userId, from, to) => nutritionService.getRange(userId, from, to),
   workouts: (userId, from, to) => trainingService.completedSummaries(userId, from, to),
   frequentExercises: (userId, from, to, limit) => trainingService.frequentExercises(userId, from, to, limit),
-  exerciseBest: async (userId, exerciseId) => (await trainingService.exerciseHistory(userId, exerciseId)).sessions.map((s) => ({ date: s.date, bestE1rm: s.bestE1rm })),
+  exerciseBest: (userId, exerciseId) => trainingService.exerciseBest(userId, exerciseId),
   checkins: (userId, from, to) => checkinService.range(userId, from, to),
 });
 
@@ -84,4 +84,4 @@ export function seedReference(): Promise<void> {
 /** Однократная инициализация при старте. */
 export const ready: Promise<void> = seedReference();
 
-export const APP_VERSION = '0.7.0';
+export const APP_VERSION = '0.8.0';

@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => ({
   },
   // Сборка для публикации ссылкой: относительные пути, без service worker, один JS-файл
   base: mode === 'artifact' ? './' : '/',
-  build: mode === 'artifact' ? { outDir: 'dist-artifact', assetsInlineLimit: 100_000_000, cssCodeSplit: false, modulePreload: false } : undefined,
+  build: mode === 'artifact' ? { outDir: 'dist-artifact', assetsInlineLimit: 100_000_000, cssCodeSplit: false, modulePreload: false, rolldownOptions: { output: { inlineDynamicImports: true } } } : undefined,
   plugins: [
     react(),
     mode === 'artifact' ? null : VitePWA({

@@ -154,16 +154,16 @@ describe('уточнённый расход калорий', () => {
 });
 
 describe('застой с причиной и недельный отчёт', () => {
-  it('жим стоит 6 тренировок при недоборе белка → застой с причиной; отчёт за неделю', async () => {
+  it('жим стоит две недели при недоборе белка → застой с причиной; отчёт за неделю', async () => {
     w = await createWorld('2026-10-05'); // понедельник
     const U = await w.onboard({ goalType: 'gain_muscle', weeklyRatePct: 0.25, targetWeightKg: null });
     const bench = await stableId(exerciseKey('Жим штанги лёжа'));
     const bread = await food('food:bakery:Хлеб пшеничный');
-    const bests = [80, 82.5, 85, 85, 82.5, 85, 85];
+    const bests = [80, 82.5, 85, 85, 82.5, 85, 85, 82.5, 85, 82.5, 85];
     for (let i = 0; i < 21; i++) {
       const d = w.today();
       await w.nutrition.addEntry(U, { date: d, mealType: 'lunch', ref: { kind: 'food', id: bread }, grams: 700 });
-      if (i % 3 === 0) await w.workout(U, [{ id: bench, sets: [[bests[i / 3]!, 5], [bests[i / 3]!, 5]] }]);
+      if (i % 2 === 0) await w.workout(U, [{ id: bench, sets: [[bests[i / 2]!, 5], [bests[i / 2]!, 5]] }]);
       w.advance();
     }
     w.advance(-1); // воскресенье 2026-10-25
@@ -176,7 +176,7 @@ describe('застой с причиной и недельный отчёт', ()
     const r = await w.analytics.weeklyReport(U);
     expect(r.from).toBe('2026-10-19');
     expect(r.to).toBe('2026-10-25');
-    expect(r.workouts).toBe(2); // 20 и 23 октября
+    expect(r.workouts).toBe(4); // 19, 21, 23 и 25 октября
     expect(r.plan).toBe(3);
     expect(r.loggedDays).toBe(7);
     expect(r.avgKcal).toBe(1694); // 700 г хлеба × 2,42

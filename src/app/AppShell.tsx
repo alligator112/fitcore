@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/ui/icons';
 import { Sheet, StageBadge } from '@/ui/components';
@@ -6,9 +6,9 @@ import { WeightSheet } from '@/modules/profile/sheets';
 import { AddFoodSheet } from '@/modules/nutrition/AddFoodSheet';
 import { RestTimerBar, RestTimerProvider } from '@/modules/training/RestTimer';
 import { CheckinSheet, MeasurementsSheet } from '@/modules/progress/sheets';
-import { trainingService } from './services';
+import { profileService, trainingService } from './services';
 import { LOGO_URL } from './env';
-import { useProfileState } from './hooks';
+import { useCurrentDay, useProfileState } from './hooks';
 import { useUserId } from './RequireUser';
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
@@ -32,7 +32,12 @@ const QUICK_ADD: { label: string; icon: IconName; stage: number; action?: QuickA
 
 export function AppShell() {
   const userId = useUserId();
-  const state = useProfileState(userId);
+  // Приложение могли оставить открытым на ночь: экраны и быстрые действия должны перейти на новый день.
+  const day = useCurrentDay();
+  const state = useProfileState(userId, day);
+  useEffect(() => {
+    void profileService.syncTimezone(userId);
+  }, [userId, day]);
   const [quickOpen, setQuickOpen] = useState(false);
   const [action, setAction] = useState<QuickAction | null>(null);
   const navigate = useNavigate();
@@ -54,7 +59,9 @@ export function AppShell() {
       </nav>
 
       <main className="content">
-        <Outlet />
+        <Suspense fallback={<p className="muted">Загрузка…</p>}>
+          <Outlet key={day} />
+        </Suspense>
       </main>
       <RestTimerBar />
 

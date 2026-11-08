@@ -186,19 +186,24 @@ export class TrainingService {
   }
 
   /** Все выполненные тренировки пользователя с этим упражнением (кроме excludeSessionId). */
-  private async exerciseSessions(userId: string, exerciseId: string, excludeSessionId?: string): Promise<{ session: WorkoutSession; sets: WorkoutSet[] }[]> {
+  /** Тренировки с упражнением, новые первыми. limit — чтобы не читать подходы всей истории, когда нужна только последняя. */
+  private async exerciseSessions(userId: string, exerciseId: string, excludeSessionId?: string, limit = Infinity): Promise<{ session: WorkoutSession; sets: WorkoutSet[] }[]> {
     const wes = await this.repos.workoutExercises.where('exerciseId', exerciseId);
     const sessions = await this.db.workoutSessions.bulkGet([...new Set(wes.map((w) => w.sessionId))]);
     const okSessions = new Map(
       sessions
         .filter((s): s is WorkoutSession => Boolean(s && !s.deletedAt && s.userId === userId && s.status === 'completed' && s.id !== excludeSessionId))
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+        .slice(0, limit)
         .map((s) => [s.id, s]),
     );
     const relevant = wes.filter((w) => okSessions.has(w.sessionId));
     const sets = relevant.length ? await this.db.workoutSets.where('workoutExerciseId').anyOf(relevant.map((w) => w.id)).filter((s) => !s.deletedAt).toArray() : [];
+    const byExercise = new Map<string, WorkoutSet[]>();
+    for (const s of sets) byExercise.set(s.workoutExerciseId, [...(byExercise.get(s.workoutExerciseId) ?? []), s]);
     const bySession = new Map<string, WorkoutSet[]>();
     for (const w of relevant) {
-      const own = sets.filter((s) => s.workoutExerciseId === w.id).sort((a, b) => a.setIndex - b.setIndex);
+      const own = (byExercise.get(w.id) ?? []).sort((a, b) => a.setIndex - b.setIndex);
       bySession.set(w.sessionId, [...(bySession.get(w.sessionId) ?? []), ...own]);
     }
     return [...bySession.entries()]
@@ -208,12 +213,12 @@ export class TrainingService {
 
   /** Выполненные рабочие подходы упражнения по тренировкам, новые первыми (для правил прогрессии). */
   async recentWorkingSets(userId: string, exerciseId: string, limit = 6): Promise<WorkoutSet[][]> {
-    const list = await this.exerciseSessions(userId, exerciseId);
+    const list = await this.exerciseSessions(userId, exerciseId, undefined, limit);
     return list.slice(0, limit).map((x) => x.sets.filter(isWorkingSet));
   }
 
   async previousPerformance(userId: string, exerciseId: string, beforeSession?: WorkoutSession): Promise<PreviousPerformance | null> {
-    const list = await this.exerciseSessions(userId, exerciseId, beforeSession?.id);
+    const list = await this.exerciseSessions(userId, exerciseId, beforeSession?.id, 1);
     const prev = list.find((x) => !beforeSession || x.session.startedAt < beforeSession.startedAt);
     if (!prev) return null;
     return { date: prev.session.localDate, sets: prev.sets.filter(isWorkingSet) };
@@ -444,13 +449,25 @@ export class TrainingService {
     if (!exercise) return [];
     const timeline = await this.timelineFor(userId, exercise);
     await atomic(this.db, this.bus, async () => {
+      // Меняем только то, что отличается: иначе каждая тренировка заново удаляла и создавала всю
+      // историю рекордов, и база разрасталась квадратично (найдено на этапе 8).
       const old = await this.repos.personalRecords.where('[userId+exerciseId]', [userId, exerciseId]);
-      for (const r of old) await this.repos.personalRecords.softDelete(r.id);
+      const key = (r: { recordType: string; value: number; achievedAt: string; workoutSetId: string | null }) => `${r.recordType}|${r.value}|${r.achievedAt}|${r.workoutSetId}`;
+      const wanted = new Set(timeline.map(key));
+      const have = new Set(old.map(key));
+      for (const r of old) if (!wanted.has(key(r))) await this.repos.personalRecords.softDelete(r.id);
       for (const p of timeline) {
+        if (have.has(key(p))) continue;
         await this.repos.personalRecords.create({ userId, exerciseId, recordType: p.recordType, value: p.value, achievedAt: p.achievedAt, workoutSetId: p.workoutSetId });
       }
     });
     return timeline;
+  }
+
+  /** Лучший расчётный максимум по тренировкам, новые первыми (для графиков и правил аналитики). */
+  async exerciseBest(userId: string, exerciseId: string): Promise<{ date: LocalDate; bestE1rm: number | null }[]> {
+    const list = await this.exerciseSessions(userId, exerciseId);
+    return list.map((x) => ({ date: x.session.localDate, bestE1rm: bestE1RM(x.sets.filter(isWorkingSet)) }));
   }
 
   async exerciseHistory(userId: string, exerciseId: string) {
@@ -489,18 +506,14 @@ export class TrainingService {
       .filter((s) => s.status === 'completed')
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
       .slice(0, limit);
-    return Promise.all(
-      sessions.map(async (s) => {
-        const v = await this.getWorkout(userId, s.id);
-        return {
-          session: s,
-          exercises: v.blocks.map((b) => b.exercise.name),
-          workingSets: v.workingSets,
-          volumeKg: v.volumeKg,
-          durationSec: s.endedAt ? Math.round((Date.parse(s.endedAt) - Date.parse(s.startedAt)) / 1000) : 0,
-        };
-      }),
-    );
+    const summaries = await this.summarize(sessions);
+    return sessions.map((s, i) => ({
+      session: s,
+      exercises: summaries[i]!.exerciseNames,
+      workingSets: summaries[i]!.workingSets,
+      volumeKg: summaries[i]!.volumeKg,
+      durationSec: s.endedAt ? Math.round((Date.parse(s.endedAt) - Date.parse(s.startedAt)) / 1000) : 0,
+    }));
   }
 
   /**
@@ -515,15 +528,32 @@ export class TrainingService {
         .filter((s) => !s.deletedAt && s.status === 'completed')
         .toArray()
     ).sort((a, b) => a.localDate.localeCompare(b.localDate));
+    return this.summarize(sessions);
+  }
+
+  /** Итоги тренировок одним проходом по таблицам: быстро даже за год. Порядок результата — как у sessions. */
+  private async summarize(sessions: WorkoutSession[]) {
     if (!sessions.length) return [];
     const wes = await this.db.workoutExercises.where('sessionId').anyOf(sessions.map((s) => s.id)).filter((w) => !w.deletedAt).toArray();
     const sets = wes.length ? await this.db.workoutSets.where('workoutExerciseId').anyOf(wes.map((w) => w.id)).filter((s) => !s.deletedAt).toArray() : [];
     const exercises = new Map((await this.db.exercises.bulkGet([...new Set(wes.map((w) => w.exerciseId))])).filter((e): e is Exercise => Boolean(e)).map((e) => [e.id, e]));
+    const wesOf = new Map<string, WorkoutExercise[]>();
+    for (const w of wes) wesOf.set(w.sessionId, [...(wesOf.get(w.sessionId) ?? []), w]);
+    const setsOf = new Map<string, WorkoutSet[]>();
+    for (const s of sets) setsOf.set(s.workoutExerciseId, [...(setsOf.get(s.workoutExerciseId) ?? []), s]);
     return sessions.map((s) => {
-      const own = wes.filter((w) => w.sessionId === s.id);
-      const ownSets = sets.filter((x) => own.some((w) => w.id === x.workoutExerciseId));
-      const weighted = ownSets.filter((x) => exercises.get(own.find((w) => w.id === x.workoutExerciseId)!.exerciseId)?.trackingType === 'weight_reps');
-      return { sessionId: s.id, date: s.localDate, volumeKg: volumeKg(weighted), workingSets: workingSetsCount(ownSets), exerciseIds: own.map((w) => w.exerciseId), sessionRpe: s.sessionRpe };
+      const own = (wesOf.get(s.id) ?? []).filter((w) => exercises.has(w.exerciseId)).sort((a, b) => a.order - b.order);
+      const ownSets = own.flatMap((w) => setsOf.get(w.id) ?? []);
+      const weighted = own.filter((w) => exercises.get(w.exerciseId)!.trackingType === 'weight_reps').flatMap((w) => setsOf.get(w.id) ?? []);
+      return {
+        sessionId: s.id,
+        date: s.localDate,
+        volumeKg: volumeKg(weighted),
+        workingSets: workingSetsCount(ownSets),
+        exerciseIds: own.map((w) => w.exerciseId),
+        exerciseNames: own.map((w) => exercises.get(w.exerciseId)!.name),
+        sessionRpe: s.sessionRpe,
+      };
     });
   }
 

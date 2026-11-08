@@ -51,7 +51,7 @@ export async function createWorld(startDate: LocalDate = '2026-10-01') {
     nutritionRange: (u, f, t) => nutrition.getRange(u, f, t),
     workouts: (u, f, t) => training.completedSummaries(u, f, t),
     frequentExercises: (u, f, t, l) => training.frequentExercises(u, f, t, l),
-    exerciseBest: async (u, id) => (await training.exerciseHistory(u, id)).sessions.map((s) => ({ date: s.date, bestE1rm: s.bestE1rm })),
+    exerciseBest: (u, id) => training.exerciseBest(u, id),
     checkins: (u, f, t) => checkins.range(u, f, t),
   });
   const analytics = new AnalyticsService(db, repos, bus, analyticsDeps({ profile, nutrition, training, checkins }), () => clock.now);

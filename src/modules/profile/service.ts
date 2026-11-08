@@ -165,6 +165,12 @@ export class ProfileService {
     return this.today(user?.timezone);
   }
 
+  /** Человек сменил часовой пояс (поездка): следующие записи считаются по новому местному времени. Старые не меняются. */
+  async syncTimezone(userId: string, timezone: string = defaultTimeZone()): Promise<void> {
+    const user = await this.repos.users.get(userId);
+    if (user && user.timezone !== timezone) await this.repos.users.update(userId, { timezone });
+  }
+
   private async requireState(userId: string): Promise<ProfileState> {
     const s = await this.getState(userId);
     if (!s) throw new Error('Профиль не найден');

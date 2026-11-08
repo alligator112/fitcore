@@ -185,8 +185,13 @@ export function stalls(ctx: RuleContext): InsightDraft[] {
   for (const ex of ctx.exercises) {
     const s = ex.sessions;
     if (s.length < 5) continue;
-    const last3 = s.slice(-3);
-    const before = s.slice(0, -3);
+    // Застой — это минимум 3 тренировки И минимум 2 недели без роста. При трёх тренировках в неделю
+    // три занятия — всего неделя, а вес обычно растёт шагами раз в 1–2 недели (найдено на этапе 8).
+    let from = s.length - 3;
+    while (from > 0 && diffDays(s[from]!.date, s.at(-1)!.date) < 14) from--;
+    if (from < 2) continue;
+    const last3 = s.slice(from);
+    const before = s.slice(0, from);
     const bestBefore = Math.max(...before.map((x) => x.best));
     const bestRecent = Math.max(...last3.map((x) => x.best));
     if (bestRecent > bestBefore) continue;
@@ -205,9 +210,9 @@ export function stalls(ctx: RuleContext): InsightDraft[] {
       category: 'training',
       severity: 'suggestion',
       title: `${ex.name}: застой`,
-      message: `Последние 3 тренировки без роста расчётного максимума (лучший — ${n(bestBefore, 1)} кг). ${advice}`,
+      message: `Последние ${last3.length} тренировок без роста расчётного максимума (лучший — ${n(bestBefore, 1)} кг). ${advice}`,
       facts: [
-        `Лучший 1ПМ до этого: ${n(bestBefore, 1)} кг; за последние 3 тренировки: ${n(bestRecent, 1)} кг.`,
+        `Лучший 1ПМ до этого: ${n(bestBefore, 1)} кг; за последние ${last3.length} тренировок: ${n(bestRecent, 1)} кг.`,
         ...causes.map((c) => `Замечено: ${c}.`),
       ],
       confidence: causes.length ? 'medium' : 'low',

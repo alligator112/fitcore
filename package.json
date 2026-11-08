@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:qa": "vitest run src/test/personas.test.ts --silent=false",
+    "test:perf": "playwright test e2e/perf.spec.ts --workers=1",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "build:artifact": "tsc --noEmit && vite build --mode artifact && node scripts/inline-artifact.mjs"

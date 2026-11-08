@@ -35,7 +35,7 @@ export function analyticsDeps(s: { profile: ProfileService; nutrition: Nutrition
       };
     },
     frequentExercises: (u, f, t, l) => s.training.frequentExercises(u, f, t, l),
-    exerciseBest: async (u, id) => (await s.training.exerciseHistory(u, id)).sessions.map((x) => ({ date: x.date, bestE1rm: x.bestE1rm })),
+    exerciseBest: (u, id) => s.training.exerciseBest(u, id),
     patternSets: (u, f, t) => s.training.patternSets(u, f, t),
     records: (u, f, t) => s.training.recordsBetween(u, f, t),
     applyAdaptive: (u, tdee, details) => s.profile.applyAdaptiveTargets(u, tdee, details),

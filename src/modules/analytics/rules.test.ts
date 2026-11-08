@@ -143,12 +143,12 @@ describe('вес и цель', () => {
 });
 
 describe('застой', () => {
-  const ex = (bests: number[], lastDaysAgo = 2) => ({
+  const ex = (bests: number[], lastDaysAgo = 2, step = 7) => ({
     id: 'e1',
     name: 'Жим штанги лёжа',
-    sessions: bests.map((b, i) => ({ date: addDays(TODAY, -lastDaysAgo - (bests.length - 1 - i) * 3), best: b })),
+    sessions: bests.map((b, i) => ({ date: addDays(TODAY, -lastDaysAgo - (bests.length - 1 - i) * step), best: b })),
   });
-  it('3 тренировки без роста → совет; причина — белок', () => {
+  it('3 тренировки и 2 недели без роста → совет; причина — белок', () => {
     const s = ctx().summaries.map((x) => ({ ...x, proteinG: 90 }));
     const r = stalls(ctx({ exercises: [ex([90, 95, 100, 98, 100, 99])], summaries: s }));
     expect(r).toHaveLength(1);
@@ -159,6 +159,9 @@ describe('застой', () => {
     expect(stalls(ctx({ exercises: [ex([90, 95, 100, 98, 101, 99])] }))).toEqual([]);
     expect(stalls(ctx({ exercises: [ex([90, 95, 94, 93])] }))).toEqual([]);
     expect(stalls(ctx({ exercises: [ex([90, 95, 100, 98, 100, 99], 40)] }))).toEqual([]);
+  });
+  it('три тренировки за одну неделю — ещё не застой', () => {
+    expect(stalls(ctx({ exercises: [ex([90, 95, 100, 98, 100, 99], 2, 2)] }))).toEqual([]);
   });
 });
 
