@@ -52,16 +52,21 @@ test.describe('Тренировки', () => {
     await expect(block(page, 'Жим штанги лёжа').getByLabel('Подход 2: кг')).toHaveValue('60');
     await block(page, 'Жим штанги лёжа').getByRole('button', { name: 'Подход 2: выполнен' }).click();
     await expect(page.getByTestId('workout-stats')).toContainText(/Подходов: 2 · Объём: 1\s200 кг/);
+    await block(page, 'Жим штанги лёжа').getByRole('button', { name: 'Добавить подход: Жим штанги лёжа' }).click();
+    await expect(block(page, 'Жим штанги лёжа').getByLabel('Подход 3: кг')).toHaveValue('60');
+    await block(page, 'Жим штанги лёжа').getByRole('button', { name: 'Подход 3: выполнен' }).click();
+    await expect(page.getByTestId('workout-stats')).toContainText(/Подходов: 3 · Объём: 1\s800 кг/);
 
     await finish(page, '8');
     await expect(page.getByTestId('workout-summary')).toContainText('Подходов');
-    await expect(page.getByTestId('workout-summary')).toContainText(/1\s200 кг/);
+    await expect(page.getByTestId('workout-summary')).toContainText(/1\s800 кг/);
+    await expect(page.getByTestId('training-day-note')).toContainText('норма калорий на сегодня повышена');
 
     await goTo(page, 'Тренировки');
     await expect(page.getByTestId('history')).toContainText('Жим штанги лёжа');
 
     await goTo(page, 'Сегодня');
-    await expect(page.getByTestId('today-workout-done')).toContainText(/2 подх\. · 1\s200 кг/);
+    await expect(page.getByTestId('today-workout-done')).toContainText(/3 подх\. · 1\s800 кг/);
     // тренировочный день: 1892 + 290 (3,5 ккал × 82,4 кг)
     await expect(page.getByTestId('day-summary')).toContainText(/из 2\s182 ккал/);
     await expect(page.getByTestId('kcal-left')).toContainText('тренировочный день');

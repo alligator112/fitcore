@@ -32,10 +32,10 @@ describe('дневные сводки', () => {
     const U = await w.onboard();
     const d = w.today();
     await w.nutrition.addEntry(U, { date: d, mealType: 'lunch', ref: { kind: 'food', id: await food('food:cereals:Гречка варёная') }, grams: 300 });
-    await w.workout(U, [{ id: await stableId(exerciseKey('Жим штанги лёжа')), sets: [[60, 8], [60, 8]] }]);
+    await w.workout(U, [{ id: await stableId(exerciseKey('Жим штанги лёжа')), sets: [[60, 8], [60, 8], [60, 8]] }]);
     await w.checkins.save(U, d, d, { sleepHours: 7, sleepQuality: 4, energy: 4, stress: 2, soreness: 3, steps: 8000, note: null });
     const [s] = await w.analytics.aggregator.range(U, d, d);
-    expect(s).toMatchObject({ kcal: 330, mealsCount: 1, trained: true, workoutVolumeKg: 960, workingSets: 2, weightKg: 82, sleepHours: 7, energy: 4, soreness: 3, steps: 8000 });
+    expect(s).toMatchObject({ kcal: 330, mealsCount: 1, trained: true, workoutVolumeKg: 1440, workingSets: 3, weightKg: 82, sleepHours: 7, energy: 4, soreness: 3, steps: 8000 });
     // тренировочный день — норма повышена
     expect(s!.targetKcal).toBeGreaterThan((await w.profile.getTargetOn(U, d))!.kcal);
     off();

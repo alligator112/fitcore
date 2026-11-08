@@ -139,13 +139,13 @@ describe('TrainingService', () => {
     return svc.finish(U, s.id, { sessionRpe: 8 });
   }
 
-  it('одна активная тренировка; день становится тренировочным', async () => {
+  it('одна активная тренировка; начатая без подходов не считается тренировочным днём', async () => {
     expect(await svc.isTrainingDay(U, today)).toBe(false);
     const a = await svc.start(U);
     const b = await svc.start(U);
     expect(b.id).toBe(a.id);
     expect((await svc.active(U))!.id).toBe(a.id);
-    expect(await svc.isTrainingDay(U, today)).toBe(true);
+    expect(await svc.isTrainingDay(U, today)).toBe(false);
   });
 
   it('первая тренировка: итоги, без «рекордов» (это точка отсчёта), событие WorkoutCompleted', async () => {

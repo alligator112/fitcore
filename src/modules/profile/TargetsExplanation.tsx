@@ -78,7 +78,7 @@ export function TargetsExplanation({
       </li>
       <li>
         <strong>Тренировочный день: +{n(e.trainingDayKcalDelta)} ккал</strong> (за счёт углеводов: +
-        {n(Math.round(e.trainingDayKcalDelta / 4))} г). Это ≈ 3,5 ккал на кг веса за час силовой тренировки. При{' '}
+        {n(Math.round(e.trainingDayKcalDelta / 4))} г). Это ≈ 3,5 ккал на кг веса за час силовой тренировки. Начисляется от 3 рабочих подходов за день или за кардио от 20 минут. При{' '}
         {trainingDaysPerWeek} тренировках в неделю средняя норма —{' '}
         {n(weeklyAverageKcal(kcal, e.trainingDayKcalDelta, trainingDaysPerWeek))} ккал/день.
       </li>

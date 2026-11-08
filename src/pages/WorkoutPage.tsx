@@ -387,7 +387,9 @@ function SummaryCard({ summary, children }: { summary: WorkoutSummary; children?
             })}
         </ul>
       )}
-      <p className="muted small">Сегодня тренировочный день — норма калорий на сегодня повышена.</p>
+      <p className="muted small" data-testid="training-day-note">
+        {summary.trainingDay ? 'Сегодня тренировочный день — норма калорий на сегодня повышена.' : 'Норма калорий не менялась: её повышают от 3 рабочих подходов за день.'}
+      </p>
       {children}
     </Card>
   );

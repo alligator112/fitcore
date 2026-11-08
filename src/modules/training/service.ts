@@ -54,6 +54,8 @@ export interface WorkoutSummary {
   volumeKg: number;
   workingSets: number;
   exercises: number;
+  /** Набралось ли достаточно работы, чтобы поднять норму калорий на сегодня. */
+  trainingDay: boolean;
   newRecords: NewRecord[];
   comparisons: { exerciseName: string; bestE1rm: number | null; prevBestE1rm: number | null }[];
 }
@@ -76,6 +78,8 @@ export interface ExerciseInput {
 }
 
 const ACTIVE_STATUSES = new Set(['in_progress', 'completed']);
+const TRAINING_DAY_MIN_SETS = 3;
+const TRAINING_DAY_MIN_CARDIO_SEC = 20 * 60;
 
 export class TrainingService {
   private now: () => Date;
@@ -401,6 +405,7 @@ export class TrainingService {
       volumeKg: finalView.volumeKg,
       workingSets: finalView.workingSets,
       exercises: finalView.blocks.length,
+      trainingDay: await this.isTrainingDay(userId, session.localDate),
       newRecords,
       comparisons: finalView.blocks
         .filter((b) => b.exercise.trackingType === 'weight_reps')
@@ -606,9 +611,16 @@ export class TrainingService {
   }
 
   /** Был ли день тренировочным: есть начатая или завершённая тренировка. Используется питанием. */
+  /**
+   * Тренировочный день для нормы калорий: минимум 3 рабочих подхода за день
+   * или одно долгое кардио (там вся работа записана одним подходом).
+   */
   async isTrainingDay(userId: string, date: LocalDate): Promise<boolean> {
-    const rows = await this.repos.workoutSessions.where('[userId+localDate]', [userId, date]);
-    return rows.some((s) => ACTIVE_STATUSES.has(s.status));
+    const sessions = (await this.repos.workoutSessions.where('[userId+localDate]', [userId, date])).filter((s) => ACTIVE_STATUSES.has(s.status));
+    if (!sessions.length) return false;
+    const wes = await this.db.workoutExercises.where('sessionId').anyOf(sessions.map((s) => s.id)).filter((w) => !w.deletedAt).toArray();
+    const sets = wes.length ? await this.db.workoutSets.where('workoutExerciseId').anyOf(wes.map((w) => w.id)).filter((x) => !x.deletedAt).toArray() : [];
+    return workingSetsCount(sets) >= TRAINING_DAY_MIN_SETS || sets.some((x) => isWorkingSet(x) && (x.durationSec ?? 0) >= TRAINING_DAY_MIN_CARDIO_SEC);
   }
 
   async sessionsOn(userId: string, date: LocalDate): Promise<WorkoutSession[]> {
