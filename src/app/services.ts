@@ -15,6 +15,8 @@ import { seedPrograms } from '@/modules/training/programs/seed';
 import { ageOn } from '@/core/time/dates';
 import { CheckinService } from '@/modules/recovery/service';
 import { ProgressService } from '@/modules/progress/service';
+import { AnalyticsService, registerAnalyticsSubscriptions } from '@/modules/analytics/service';
+import { analyticsDeps } from '@/modules/analytics/deps';
 
 export const db = createDatabase();
 export const repos = createRepositories(db, bus);
@@ -64,9 +66,13 @@ export const progressService = new ProgressService(db, repos, bus, {
   checkins: (userId, from, to) => checkinService.range(userId, from, to),
 });
 
+export const analyticsService = new AnalyticsService(db, repos, bus, analyticsDeps({ profile: profileService, nutrition: nutritionService, training: trainingService, checkins: checkinService }));
+
 // Подписки модулей на события друг друга
 registerProfileSubscriptions(bus, profileService);
 registerProgramSubscriptions(bus, db, programService);
+// аналитика пересчитывается в фоне, чтобы не задерживать запись данных
+registerAnalyticsSubscriptions(bus, db, analyticsService, { debounceMs: 600, today: (u) => profileService.todayFor(u) });
 
 /** Справочники: продукты и упражнения (загружаются/обновляются, только если версия устарела). */
 export function seedReference(): Promise<void> {
@@ -78,4 +84,4 @@ export function seedReference(): Promise<void> {
 /** Однократная инициализация при старте. */
 export const ready: Promise<void> = seedReference();
 
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.7.0';

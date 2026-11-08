@@ -28,6 +28,7 @@ export interface WorkoutSummaryLite {
   volumeKg: number;
   workingSets: number;
   exerciseIds: string[];
+  sessionRpe?: number | null;
 }
 
 export interface ProgressDeps {

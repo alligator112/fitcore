@@ -21,7 +21,7 @@ export function TargetsExplanation({
   trainingDaysPerWeek: number;
   manual?: boolean;
 }) {
-  const e = explanation as unknown as TargetExplanation & { autoKcal?: number };
+  const e = explanation as unknown as TargetExplanation & { autoKcal?: number; adaptive?: boolean; formulaTdee?: number };
   const n = (v: number, d = 0) => formatNumber(v, d);
   const sexTerm = e.sex === 'male' ? '+ 5' : '− 161';
   const rateChanged = e.requestedRatePct !== null && Math.abs(e.requestedRatePct - e.appliedRatePct) > 0.01;
@@ -34,6 +34,11 @@ export function TargetsExplanation({
           получается.
         </li>
       )}
+      {e.adaptive && (
+        <li className="explain-note" data-testid="adaptive-note">
+          Расход уточнён по вашим реальным данным (питание и динамика веса): {n(e.tdee)} ккал вместо {n(e.formulaTdee ?? e.tdee)} по формуле. Шаги ниже — как это сочетается с целью.
+        </li>
+      )}
       <li>
         <strong>Базовый обмен — {n(e.bmr)} ккал.</strong> Столько организм тратит в полном покое. Формула Миффлина — Сан
         Жеора: 10 × {n(e.weightKg, 1)} кг + 6,25 × {n(e.heightCm)} см − 5 × {e.age} лет {sexTerm}.
@@ -43,7 +48,7 @@ export function TargetsExplanation({
         </span>
       </li>
       <li>
-        <strong>Расход без тренировок — {n(e.tdee)} ккал.</strong> Базовый обмен × {n(e.activityFactor, 2)} (
+        <strong>Расход без тренировок — {n(e.tdee)} ккал{e.adaptive ? ' (по данным)' : ''}.</strong> Базовый обмен × {n(e.activityFactor, 2)} (
         {ACTIVITY_LABEL[e.activityLevel].toLowerCase()} образ жизни). Тренировки сюда не входят — они учитываются отдельно,
         чтобы не считать нагрузку дважды.
       </li>

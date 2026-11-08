@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDbQuery } from '@/app/useDbQuery';
-import { Button, Card, EmptyState, PageHeader, StageBadge } from '@/ui/components';
+import { Button, Card, PageHeader } from '@/ui/components';
 import { nutritionService } from '@/app/services';
 import { DaySummary } from './NutritionPage';
 import { AddFoodSheet } from '@/modules/nutrition/AddFoodSheet';
 import { trainingService } from '@/app/services';
 import { StartWorkoutButton } from './TrainingPage';
 import { ProgramTodayCard } from '@/modules/training/programs/ui';
+import { InsightsCard } from '@/modules/analytics/InsightCard';
 import { checkinService } from '@/app/services';
 import { CheckinSheet } from '@/modules/progress/sheets';
 import { formatNumber as fmt } from '@/core/calc/units';
@@ -85,13 +86,7 @@ export function TodayPage() {
           )}
         </Card>
 
-        <Card title="Рекомендации" action={<StageBadge stage={7} />} className="span-2" testId="today-insights">
-          <EmptyState
-            icon="spark"
-            title="Пока недостаточно данных"
-            text="Рекомендации появятся, когда накопится история питания и тренировок."
-          />
-        </Card>
+        <InsightsCard userId={userId} />
       </div>
 
       <AddFoodSheet open={foodOpen} onClose={() => setFoodOpen(false)} userId={userId} date={today} />

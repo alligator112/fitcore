@@ -10,6 +10,8 @@ const PORT = 4174;
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  // 8 браузеров одновременно на ноутбуке + фоновая аналитика: 5 секунд ожидания иногда мало
+  expect: { timeout: 10_000 },
   reporter: [['list']],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,

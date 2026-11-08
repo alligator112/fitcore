@@ -1,0 +1,115 @@
+/* ───────── Аналитика ───────── */
+:root {
+  /* статусы рекомендаций: отдельные смысловые токены (не цвета серий графиков), всегда с подписью и значком */
+  --sev-warning: #c2410c;
+  --sev-suggest: #1d4ed8;
+  --sev-info: #15803d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --sev-warning: #fb923c;
+    --sev-suggest: #93c5fd;
+    --sev-info: #4ade80;
+  }
+}
+:root[data-theme='dark'] {
+  --sev-warning: #fb923c;
+  --sev-suggest: #93c5fd;
+  --sev-info: #4ade80;
+}
+.insights {
+  display: grid;
+  gap: 12px;
+}
+.insight {
+  --sev: var(--sev-info);
+  padding: 14px 14px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.insight.sev-warning {
+  --sev: var(--sev-warning);
+  border-color: color-mix(in srgb, var(--sev-warning) 45%, var(--border));
+}
+.insight.sev-suggestion {
+  --sev: var(--sev-suggest);
+}
+.insight-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sev-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sev);
+  letter-spacing: 0.02em;
+}
+.sev-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--surface);
+  background: var(--sev);
+}
+.insight-title {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 0;
+}
+.insight-text {
+  margin: 8px 0 0;
+  line-height: 1.5;
+  max-width: 72ch;
+}
+.insight-why {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+.insight-why ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.insight-why p {
+  margin: 8px 0 0;
+}
+.insight-actions {
+  margin-top: 8px;
+}
+.report {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+.report-h {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.report-big {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.report-records {
+  margin-top: 16px;
+}

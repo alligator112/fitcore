@@ -507,7 +507,7 @@ export class TrainingService {
    * Сводка завершённых тренировок за период (для прогресса и сравнения): без «прошлых результатов»,
    * одним проходом по таблицам — быстро даже за год.
    */
-  async completedSummaries(userId: string, from: LocalDate, to: LocalDate): Promise<{ sessionId: string; date: LocalDate; volumeKg: number; workingSets: number; exerciseIds: string[] }[]> {
+  async completedSummaries(userId: string, from: LocalDate, to: LocalDate): Promise<{ sessionId: string; date: LocalDate; volumeKg: number; workingSets: number; exerciseIds: string[]; sessionRpe: number | null }[]> {
     const sessions = (
       await this.db.workoutSessions
         .where('[userId+localDate]')
@@ -523,7 +523,7 @@ export class TrainingService {
       const own = wes.filter((w) => w.sessionId === s.id);
       const ownSets = sets.filter((x) => own.some((w) => w.id === x.workoutExerciseId));
       const weighted = ownSets.filter((x) => exercises.get(own.find((w) => w.id === x.workoutExerciseId)!.exerciseId)?.trackingType === 'weight_reps');
-      return { sessionId: s.id, date: s.localDate, volumeKg: volumeKg(weighted), workingSets: workingSetsCount(ownSets), exerciseIds: own.map((w) => w.exerciseId) };
+      return { sessionId: s.id, date: s.localDate, volumeKg: volumeKg(weighted), workingSets: workingSetsCount(ownSets), exerciseIds: own.map((w) => w.exerciseId), sessionRpe: s.sessionRpe };
     });
   }
 
@@ -535,6 +535,44 @@ export class TrainingService {
     const ids = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
     const rows = (await this.db.exercises.bulkGet(ids)).filter((e): e is Exercise => Boolean(e && e.trackingType === 'weight_reps'));
     return rows.slice(0, limit);
+  }
+
+  /** Рабочие подходы за период по типам движений: жимы, тяги, приседы/выпады, наклоны (для анализа баланса). */
+  async patternSets(userId: string, from: LocalDate, to: LocalDate): Promise<{ push: number; pull: number; legs: number; hinge: number }> {
+    const sessions = await this.db.workoutSessions
+      .where('[userId+localDate]')
+      .between([userId, from], [userId, to], true, true)
+      .filter((s) => !s.deletedAt && s.status === 'completed')
+      .toArray();
+    const out = { push: 0, pull: 0, legs: 0, hinge: 0 };
+    if (!sessions.length) return out;
+    const wes = await this.db.workoutExercises.where('sessionId').anyOf(sessions.map((s) => s.id)).filter((w) => !w.deletedAt).toArray();
+    const sets = wes.length ? await this.db.workoutSets.where('workoutExerciseId').anyOf(wes.map((w) => w.id)).filter((s) => !s.deletedAt && isWorkingSet(s)).toArray() : [];
+    const ex = new Map((await this.db.exercises.bulkGet([...new Set(wes.map((w) => w.exerciseId))])).filter((e): e is Exercise => Boolean(e)).map((e) => [e.id, e]));
+    for (const s of sets) {
+      const p = ex.get(wes.find((w) => w.id === s.workoutExerciseId)!.exerciseId)?.movementPattern;
+      if (p === 'horizontal_push' || p === 'vertical_push') out.push++;
+      else if (p === 'horizontal_pull' || p === 'vertical_pull') out.pull++;
+      else if (p === 'squat' || p === 'lunge') out.legs++;
+      else if (p === 'hinge') out.hinge++;
+    }
+    return out;
+  }
+
+  /** Настоящие рекорды за период: значение превысило прежнее (первая тренировка — точка отсчёта, не рекорд). */
+  async recordsBetween(userId: string, from: LocalDate, to: LocalDate): Promise<{ exerciseId: string; exerciseName: string; recordType: string; value: number; previous: number; date: LocalDate }[]> {
+    const rows = (await this.repos.personalRecords.where('userId', userId)).sort((a, b) => a.achievedAt.localeCompare(b.achievedAt));
+    const out: { exerciseId: string; exerciseName: string; recordType: string; value: number; previous: number; date: LocalDate }[] = [];
+    const lastOf = new Map<string, number>();
+    const names = new Map((await this.db.exercises.bulkGet([...new Set(rows.map((r) => r.exerciseId))])).filter((e): e is Exercise => Boolean(e)).map((e) => [e.id, e.name]));
+    for (const r of rows) {
+      const k = `${r.exerciseId}:${r.recordType}`;
+      const prev = lastOf.get(k);
+      const date = r.achievedAt.slice(0, 10);
+      if (prev !== undefined && date >= from && date <= to) out.push({ exerciseId: r.exerciseId, exerciseName: names.get(r.exerciseId) ?? '', recordType: r.recordType, value: r.value, previous: prev, date });
+      lastOf.set(k, r.value);
+    }
+    return out;
   }
 
   /** Был ли день тренировочным: есть начатая или завершённая тренировка. Используется питанием. */

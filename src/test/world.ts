@@ -16,6 +16,8 @@ import { seedPrograms } from '@/modules/training/programs/seed';
 import { CheckinService } from '@/modules/recovery/service';
 import { ProgressService } from '@/modules/progress/service';
 import type { OnboardingInput } from '@/modules/profile/validation';
+import { AnalyticsService, registerAnalyticsSubscriptions } from '@/modules/analytics/service';
+import { analyticsDeps } from '@/modules/analytics/deps';
 
 export async function createWorld(startDate: LocalDate = '2026-10-01') {
   const db = createDatabase(`world-${crypto.randomUUID()}`);
@@ -52,6 +54,7 @@ export async function createWorld(startDate: LocalDate = '2026-10-01') {
     exerciseBest: async (u, id) => (await training.exerciseHistory(u, id)).sessions.map((s) => ({ date: s.date, bestE1rm: s.bestE1rm })),
     checkins: (u, f, t) => checkins.range(u, f, t),
   });
+  const analytics = new AnalyticsService(db, repos, bus, analyticsDeps({ profile, nutrition, training, checkins }), () => clock.now);
   registerProfileSubscriptions(bus, profile);
   registerProgramSubscriptions(bus, db, programs);
   await Promise.all([seedFoods(db), seedExercises(db).then(() => seedPrograms(db))]);
@@ -66,7 +69,12 @@ export async function createWorld(startDate: LocalDate = '2026-10-01') {
     programs,
     checkins,
     progress,
+    analytics,
     today,
+    /** Включить пересчёт аналитики по событиям (синхронно). По умолчанию выключен — для скорости. */
+    withAnalyticsSubscriptions() {
+      return registerAnalyticsSubscriptions(bus, db, analytics, { debounceMs: 0, today: async () => today() });
+    },
     /** Перевести часы на n дней вперёд. */
     advance(days = 1) {
       clock.now = new Date(clock.now.getTime() + days * 86_400_000);

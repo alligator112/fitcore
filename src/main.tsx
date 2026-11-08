@@ -24,6 +24,7 @@ import './ui/nutrition.css';
 import './ui/training.css';
 import './ui/programs.css';
 import './ui/progress.css';
+import './ui/analytics.css';
 
 initTheme();
 

@@ -15,12 +15,18 @@ import { Heatmap, type HeatmapMode } from '@/modules/progress/Heatmap';
 import { presetPeriods, type Period, type PeriodStats } from '@/modules/progress/service';
 import { ProgressLine } from '@/modules/training/ProgressLine';
 import { SCALES } from '@/modules/recovery/service';
+import { WeeklyReport } from '@/modules/analytics/WeeklyReport';
 
-type Tab = 'body' | 'strength' | 'regularity' | 'compare' | 'wellbeing';
+function Report() {
+  const userId = useUserId();
+  return <WeeklyReport userId={userId} today={profileService.today()} />;
+}
+
+type Tab = 'report' | 'body' | 'strength' | 'regularity' | 'compare' | 'wellbeing';
 const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'long' });
 
 export function ProgressPage() {
-  const [tab, setTab] = useState<Tab>('body');
+  const [tab, setTab] = useState<Tab>('report');
   return (
     <>
       <PageHeader title="Прогресс" />
@@ -30,6 +36,7 @@ export function ProgressPage() {
           value={tab}
           onChange={setTab}
           options={[
+            { value: 'report', label: 'Отчёт' },
             { value: 'body', label: 'Тело' },
             { value: 'strength', label: 'Сила' },
             { value: 'regularity', label: 'Регулярность' },
@@ -38,6 +45,7 @@ export function ProgressPage() {
           ]}
         />
       </div>
+      {tab === 'report' && <Report />}
       {tab === 'body' && <Body />}
       {tab === 'strength' && <Strength />}
       {tab === 'regularity' && <Regularity />}

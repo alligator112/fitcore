@@ -246,7 +246,8 @@ export class ProfileService {
   async recalculateTargets(userId: string, opts: { force?: boolean } = {}): Promise<NutritionTarget | null> {
     const state = await this.requireState(userId);
     if (!state.activeGoal || !state.weight.forCalc) return state.target;
-    if (state.target?.source === 'manual' && !opts.force) return state.target;
+    // ручная и уточнённая по данным нормы не перезаписываются автоматически
+    if ((state.target?.source === 'manual' || state.target?.source === 'adaptive') && !opts.force) return state.target;
 
     const computed = this.compute(state.profile, state.activeGoal, state.weight.forCalc, state.today);
     const row = this.targetRow(userId, state.activeGoal.id, state.today, computed);
@@ -266,6 +267,37 @@ export class ProfileService {
       cur && cur.effectiveFrom === state.today
         ? await this.repos.nutritionTargets.update(cur.id, row)
         : await this.repos.nutritionTargets.create(row);
+    await this.bus.publish('TargetsRecalculated', { targetId: saved.id }, { userId });
+    return saved;
+  }
+
+  /**
+   * Норма по уточнённому расходу (адаптивный TDEE из аналитики). Поправка цели и все ограничители
+   * безопасности применяются как обычно — меняется только оценка расхода.
+   */
+  async applyAdaptiveTargets(userId: string, tdee: number, details: Record<string, unknown> = {}): Promise<NutritionTarget> {
+    const state = await this.requireState(userId);
+    if (!state.activeGoal || !state.weight.forCalc) throw new Error('Нет цели или веса');
+    const formula = this.compute(state.profile, state.activeGoal, state.weight.forCalc, state.today);
+    const computed = computeTargets({
+      sex: state.profile.sex,
+      birthDate: state.profile.birthDate,
+      heightCm: state.profile.heightCm,
+      activityLevel: state.profile.activityLevel,
+      goalType: state.activeGoal.type,
+      weeklyRatePct: state.activeGoal.weeklyRatePct,
+      weightKg: state.weight.forCalc.kg,
+      weightSource: state.weight.forCalc.source,
+      today: state.today,
+      tdeeOverride: tdee,
+    });
+    const row = {
+      ...this.targetRow(userId, state.activeGoal.id, state.today, computed),
+      source: 'adaptive' as const,
+      explanation: { ...computed.explanation, adaptive: true, formulaTdee: formula.explanation.tdee, ...details },
+    };
+    const cur = state.target;
+    const saved = cur && cur.effectiveFrom === state.today ? await this.repos.nutritionTargets.update(cur.id, row) : await this.repos.nutritionTargets.create(row);
     await this.bus.publish('TargetsRecalculated', { targetId: saved.id }, { userId });
     return saved;
   }

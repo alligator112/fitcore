@@ -29,6 +29,8 @@ export interface TargetInput {
   /** Откуда взят вес: сглаженный тренд или единственный замер. */
   weightSource: 'trend' | 'latest';
   today: LocalDate;
+  /** Расход, уточнённый по реальным данным (адаптивный), — вместо формулы. */
+  tdeeOverride?: number;
 }
 
 export interface TargetExplanation {
@@ -68,7 +70,8 @@ export function computeTargets(input: TargetInput): TargetComputation {
   const age = ageOn(input.birthDate, input.today);
   const body = { sex: input.sex, weightKg: input.weightKg, heightCm: input.heightCm, age };
   const bmr = Math.round(bmrMifflin(body));
-  const tdee = Math.round(tdeeFromActivity(bmr, input.activityLevel));
+  const formulaTdee = Math.round(tdeeFromActivity(bmr, input.activityLevel));
+  const tdee = input.tdeeOverride ? Math.round(input.tdeeOverride) : formulaTdee;
   const target = calorieTarget({
     tdee,
     bmr,

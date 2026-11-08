@@ -16,13 +16,20 @@ import Dexie from 'dexie';
 let version = 0;
 const listeners = new Set<() => void>();
 let subscribed = false;
+let pending: ReturnType<typeof setTimeout> | null = null;
+/** Изменения, пришедшие подряд в пределах этого окна, дают одно обновление экрана. */
+const COALESCE_MS = 40;
 
 function ensureSubscribed() {
   if (subscribed) return;
   subscribed = true;
   Dexie.on('storagemutated', () => {
-    version++;
-    for (const l of listeners) l();
+    if (pending) return;
+    pending = setTimeout(() => {
+      pending = null;
+      version++;
+      for (const l of listeners) l();
+    }, COALESCE_MS);
   });
 }
 
@@ -41,6 +48,8 @@ export function useDbVersion(): number {
 
 /**
  * Выполняет запрос и перезапускает его при изменении данных или зависимостей.
+ * ВАЖНО: запрос должен только читать. Запись внутри него вызывает перезапуск, тот — новую запись,
+ * и экран зацикливается в «Загрузке» (найдено на этапе 7). Подготовку данных делайте в useEffect.
  * undefined — пока первый результат не получен. Пока идёт перезапрос, показывается прошлый результат.
  */
 export function useDbQuery<T>(querier: () => Promise<T>, deps: unknown[]): T | undefined {

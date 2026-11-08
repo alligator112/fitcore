@@ -163,7 +163,7 @@ export function ProfilePage() {
         <Card
           title="Норма КБЖУ"
           testId="targets-card"
-          action={target && <span data-testid="target-source" className={`badge ${target.source === 'manual' ? 'badge-accent' : ''}`}>{target.source === 'manual' ? 'вручную' : 'авто'}</span>}
+          action={target && <span data-testid="target-source" className={`badge ${target.source === 'manual' ? 'badge-accent' : ''}`}>{target.source === 'manual' ? 'вручную' : target.source === 'adaptive' ? 'по данным' : 'авто'}</span>}
         >
           {target ? (
             <>
@@ -181,7 +181,7 @@ export function ProfilePage() {
                 <Button variant="ghost" onClick={() => setShowWhy((v) => !v)} aria-expanded={showWhy}>
                   {showWhy ? 'Скрыть расчёт' : 'Почему такая норма?'}
                 </Button>
-                {target.source === 'manual' ? (
+                {target.source !== 'formula' ? (
                   <Button variant="secondary" onClick={() => profileService.recalculateTargets(userId, { force: true })}>
                     Вернуть авторасчёт
                   </Button>
@@ -214,7 +214,7 @@ export function ProfilePage() {
                           <td className="num muted">
                             {t.proteinG}/{t.fatG}/{t.carbsG}
                           </td>
-                          <td className="muted">{t.source === 'manual' ? 'вручную' : 'авто'}</td>
+                          <td className="muted">{t.source === 'manual' ? 'вручную' : t.source === 'adaptive' ? 'по данным' : 'авто'}</td>
                         </tr>
                       ))}
                     </tbody>

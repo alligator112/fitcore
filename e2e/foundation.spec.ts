@@ -110,7 +110,15 @@ test.describe('База данных: экспорт, очистка, восст
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Привет, Копия' })).toBeVisible();
     await page.goto('/profile');
-    await expect(page.getByTestId('total-records')).toHaveText(total!);
+    // основные таблицы восстановлены один в один; производные (сводки, рекомендации)
+    // аналитика пересчитывает в фоне, поэтому общее число записей может быть чуть больше
+    await expect.poll(async () => Number(await page.getByTestId('total-records').textContent())).toBeGreaterThanOrEqual(Number(total));
+    await page.getByText('Таблицы базы данных').click();
+    const count = (label: string) => page.getByTestId('data-card').locator('tr').filter({ has: page.locator('td', { hasText: new RegExp(`^${label}$`) }) }).locator('td.num');
+    await expect(count('Пользователи')).toHaveText('1');
+    await expect(count('Нормы КБЖУ')).toHaveText('1');
+    await expect(count('Версии профиля')).toHaveText('1');
+    await expect(count('Упражнения')).toHaveText('151');
   });
 
   test('битый файл — понятная ошибка, приложение остаётся на приветствии', async ({ page }) => {
