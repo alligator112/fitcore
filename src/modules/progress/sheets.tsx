@@ -4,7 +4,7 @@ import { checkinService, progressService } from '@/app/services';
 import { formatNumber } from '@/core/calc/units';
 import type { DailyCheckin } from '@/core/db/schemas';
 import { Button, Sheet } from '@/ui/components';
-import { DecimalInput, Field, TextInput } from '@/ui/forms';
+import { AUTO_FOCUS, DecimalInput, Field, TextInput } from '@/ui/forms';
 import { parseDecimal } from '../profile/validation';
 import { SCALES } from '../recovery/service';
 import { MEASUREMENTS, type MeasurementType } from './measurements';
@@ -69,7 +69,7 @@ function CheckinForm({ existing, onClose, userId, date }: { existing: DailyCheck
   return (
     <Sheet open onClose={onClose} title="Самочувствие">
       <form className="sheet-form sheet-scroll" onSubmit={submit} noValidate>
-        <Field label="Сон, часов">{(fp) => <DecimalInput {...fp} suffix="ч" value={sleep} onChange={(e) => setSleep(e.target.value)} placeholder="7,5" autoFocus />}</Field>
+        <Field label="Сон, часов">{(fp) => <DecimalInput {...fp} suffix="ч" value={sleep} onChange={(e) => setSleep(e.target.value)} placeholder="7,5" autoFocus={AUTO_FOCUS} />}</Field>
         {(Object.keys(SCALES) as (keyof typeof SCALES)[]).map((k) => (
           <Scale key={k} k={k} value={vals[k]} onChange={(v) => setVals((s) => ({ ...s, [k]: v }))} />
         ))}

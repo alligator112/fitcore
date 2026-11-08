@@ -4,7 +4,7 @@ import { profileService } from '@/app/services';
 import type { ActivityLevel, Equipment, ExperienceLevel, GoalType, Sex, TrainingLocation } from '@/core/db/schemas';
 import { formatNumber } from '@/core/calc/units';
 import { Button, Sheet } from '@/ui/components';
-import { ChoiceCards, Chips, DecimalInput, Field, Stepper, TextInput } from '@/ui/forms';
+import { AUTO_FOCUS, ChoiceCards, Chips, DecimalInput, Field, Stepper, TextInput } from '@/ui/forms';
 import {
   ACTIVITY_OPTIONS,
   EQUIPMENT_LABELS,
@@ -66,7 +66,7 @@ function WeightForm({ onClose, userId, lastKg, today }: { onClose: () => void; u
     <Sheet open onClose={onClose} title="Вес">
       <form onSubmit={submit} className="sheet-form" noValidate>
         <Field label="Вес" error={s.errors.weightKg ?? s.general ?? undefined}>
-          {(p) => <DecimalInput {...p} suffix="кг" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />}
+          {(p) => <DecimalInput {...p} suffix="кг" value={value} onChange={(e) => setValue(e.target.value)} autoFocus={AUTO_FOCUS} />}
         </Field>
         <Field label="Дата">{(p) => <TextInput {...p} type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
         <p className="field-hint">Лучше взвешиваться утром натощак — так тренд точнее.</p>

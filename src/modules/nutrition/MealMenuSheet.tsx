@@ -4,7 +4,7 @@ import { nutritionService } from '@/app/services';
 import { addDays } from '@/core/time/dates';
 import { formatNumber } from '@/core/calc/units';
 import { Button, Sheet } from '@/ui/components';
-import { Field, TextInput } from '@/ui/forms';
+import { AUTO_FOCUS, Field, TextInput } from '@/ui/forms';
 import { MEAL_LABEL, sum, type MealTypeKey } from './calc';
 
 /** Действия с приёмом пищи: повторить вчерашний, сохранить как шаблон, добавить из шаблона. */
@@ -92,7 +92,7 @@ export function MealMenuSheet({
             void run(() => nutritionService.saveTemplate(userId, name, date, mealType));
           }}
         >
-          <Field label="Название шаблона">{(fp) => <TextInput {...fp} value={name} onChange={(e) => setName(e.target.value)} placeholder="Мой обычный завтрак" autoFocus maxLength={80} />}</Field>
+          <Field label="Название шаблона">{(fp) => <TextInput {...fp} value={name} onChange={(e) => setName(e.target.value)} placeholder="Мой обычный завтрак" autoFocus={AUTO_FOCUS} maxLength={80} />}</Field>
           {message && <p className="msg msg-error">{message.text}</p>}
           <div className="btn-row">
             <Button type="submit">Сохранить шаблон</Button>

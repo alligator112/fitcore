@@ -1,3 +1,4 @@
+import { AUTO_FOCUS } from './forms';
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Icon, type IconName } from './icons';
 
@@ -154,13 +155,19 @@ export function StageBadge({ stage }: { stage: number }) {
 // ───────── Нижняя шторка (модальное окно) ─────────
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // onClose обычно создаётся заново при каждой отрисовке родителя. Раньше он был в зависимостях эффекта
+  // с focus(): окно забирало фокус у поля при каждой перерисовке (на тренировке — раз в секунду).
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
     document.addEventListener('keydown', onKey);
-    ref.current?.focus();
+    if (AUTO_FOCUS && !ref.current?.contains(document.activeElement)) ref.current?.focus();
     return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="sheet-backdrop" onClick={onClose}>

@@ -1,3 +1,4 @@
+import { AUTO_FOCUS } from '@/ui/forms';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useDbQuery } from '@/app/useDbQuery';
@@ -314,7 +315,7 @@ function SaveAsTemplate({ userId, sessionId, date }: { userId: string; sessionId
   }
   return (
     <div className="sheet-form">
-      <input className="input" aria-label="Название шаблона" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      <input className="input" aria-label="Название шаблона" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} autoFocus={AUTO_FOCUS} />
       {error && (
         <p className="msg msg-error" role="alert">
           {error}

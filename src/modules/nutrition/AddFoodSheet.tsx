@@ -3,7 +3,7 @@ import { useDbQuery } from '@/app/useDbQuery';
 import { nutritionService } from '@/app/services';
 import { formatNumber } from '@/core/calc/units';
 import { Button, Segmented, Sheet } from '@/ui/components';
-import { DecimalInput, Field } from '@/ui/forms';
+import { AUTO_FOCUS, DecimalInput, Field } from '@/ui/forms';
 import { parseDecimal } from '../profile/validation';
 import { MEAL_LABEL, MEAL_ORDER, defaultMealType, scale, type MealTypeKey } from './calc';
 import { FoodForm } from './FoodForm';
@@ -142,7 +142,7 @@ function AddFood({ onClose, userId, date, initialMeal }: { onClose: () => void; 
             aria-label="Поиск продукта"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            autoFocus
+            autoFocus={AUTO_FOCUS}
           />
           {added && (
             <p className="msg msg-ok" role="status">
@@ -232,7 +232,7 @@ function AmountStep({
         {formatNumber(option.per100.carbs100, 1)}
       </p>
       <Field label="Количество" error={error ?? (tooMuch ? `Не больше ${MAX_GRAMS} г за раз` : undefined)}>
-        {(fp) => <DecimalInput {...fp} suffix="г" value={grams} onChange={(e) => typeGrams(e.target.value)} autoFocus />}
+        {(fp) => <DecimalInput {...fp} suffix="г" value={grams} onChange={(e) => typeGrams(e.target.value)} autoFocus={AUTO_FOCUS} />}
       </Field>
       {portions.length > 0 && (
         <div className="chips" aria-label="Порции">

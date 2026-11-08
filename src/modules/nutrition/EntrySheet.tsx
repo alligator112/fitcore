@@ -3,7 +3,7 @@ import { nutritionService } from '@/app/services';
 import type { MealItem } from '@/core/db/schemas';
 import { formatNumber } from '@/core/calc/units';
 import { Button, Segmented, Sheet } from '@/ui/components';
-import { DecimalInput, Field } from '@/ui/forms';
+import { AUTO_FOCUS, DecimalInput, Field } from '@/ui/forms';
 import { parseDecimal } from '../profile/validation';
 import { MAX_GRAMS } from './service';
 import { MEAL_LABEL, MEAL_ORDER, rescale, type MealTypeKey } from './calc';
@@ -42,7 +42,7 @@ function EntryForm({ item, initialMeal, userId, onClose }: { item: MealItem; ini
     <Sheet open onClose={onClose} title={item.nameSnapshot}>
       <form className="sheet-form" onSubmit={submit} noValidate>
         <Field label="Количество" error={error ?? undefined}>
-          {(fp) => <DecimalInput {...fp} suffix="г" value={grams} onChange={(e) => { setGrams(e.target.value); setError(null); }} autoFocus />}
+          {(fp) => <DecimalInput {...fp} suffix="г" value={grams} onChange={(e) => { setGrams(e.target.value); setError(null); }} autoFocus={AUTO_FOCUS} />}
         </Field>
         <Segmented label="Приём пищи" value={mealType} onChange={setMealType} options={MEAL_ORDER.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} />
         <div className="amount-preview">

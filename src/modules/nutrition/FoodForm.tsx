@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { nutritionService } from '@/app/services';
 import type { Food, FoodPortion } from '@/core/db/schemas';
 import { Button } from '@/ui/components';
-import { DecimalInput, Field, TextInput } from '@/ui/forms';
+import { AUTO_FOCUS, DecimalInput, Field, TextInput } from '@/ui/forms';
 import { parseDecimal } from '../profile/validation';
 import { kcalConsistency } from './calc';
 
@@ -69,7 +69,7 @@ export function FoodForm({
 
   return (
     <form className="sheet-form" onSubmit={submit} noValidate>
-      <Field label="Название">{(fp) => <TextInput {...fp} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus />}</Field>
+      <Field label="Название">{(fp) => <TextInput {...fp} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus={AUTO_FOCUS} />}</Field>
       <Field label="Производитель (необязательно)">{(fp) => <TextInput {...fp} value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={80} />}</Field>
       <p className="field-label">На 100 г продукта</p>
       <div className="field-row four">

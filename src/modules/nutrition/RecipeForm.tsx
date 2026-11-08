@@ -3,7 +3,7 @@ import { useDbQuery } from '@/app/useDbQuery';
 import { nutritionService } from '@/app/services';
 import { formatNumber } from '@/core/calc/units';
 import { Button, Sheet } from '@/ui/components';
-import { DecimalInput, Field, Stepper, TextInput } from '@/ui/forms';
+import { AUTO_FOCUS, DecimalInput, Field, Stepper, TextInput } from '@/ui/forms';
 import { parseDecimal } from '../profile/validation';
 import { recipePer100, scale, sum, type Per100 } from './calc';
 
@@ -68,7 +68,7 @@ function RecipeForm({ onClose, userId, recipeId }: { onClose: () => void; userId
         <p className="muted">Загрузка…</p>
       ) : (
         <form className="sheet-form sheet-scroll" onSubmit={submit} noValidate>
-          <Field label="Название">{(fp) => <TextInput {...fp} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus />}</Field>
+          <Field label="Название">{(fp) => <TextInput {...fp} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus={AUTO_FOCUS} />}</Field>
 
           <div className="field">
             <span className="field-label">Ингредиенты</span>

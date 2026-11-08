@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import { trainingService } from '@/app/services';
 import type { Equipment, Exercise, MuscleGroup, TrackingType } from '@/core/db/schemas';
 import { Button, Sheet } from '@/ui/components';
-import { Field, TextInput } from '@/ui/forms';
+import { AUTO_FOCUS, Field, TextInput } from '@/ui/forms';
 import { EQUIPMENT_LABELS } from '../profile/labels';
 import { MUSCLE_GROUPS, MUSCLE_LABEL, TRACKING_LABEL } from './labels';
 
@@ -137,7 +137,7 @@ export function ExerciseForm({ userId, onSaved, onCancel }: { userId: string; on
   return (
     <form className="sheet-form" onSubmit={submit} noValidate>
       <Field label="Название" error={error ?? undefined}>
-        {(fp) => <TextInput {...fp} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus />}
+        {(fp) => <TextInput {...fp} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus={AUTO_FOCUS} />}
       </Field>
       <Field label="Основная мышца">
         {(fp) => (

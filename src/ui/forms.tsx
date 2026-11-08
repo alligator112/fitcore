@@ -33,6 +33,12 @@ export function Field({
   );
 }
 
+/**
+ * На телефоне поле активирует сам человек нажатием. iOS внутри встроенной страницы показывает
+ * курсор и клавиатуру при автофокусе, но нажатия до поля не доходят (нашли коллеги на iPhone).
+ */
+export const AUTO_FOCUS = typeof matchMedia === 'function' && !matchMedia('(pointer: coarse)').matches;
+
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input className="input" {...props} />;
 }
