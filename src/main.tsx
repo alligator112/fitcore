@@ -1,6 +1,6 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { IS_ARTIFACT } from './app/env';
 import { AppShell } from './app/AppShell';
 import { RequireUser } from './app/RequireUser';
@@ -20,7 +20,8 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ defa
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
 
 // В артефакте адрес страницы менять нельзя — переходы между разделами живут в памяти.
-const Router = IS_ARTIFACT ? MemoryRouter : BrowserRouter;
+// GitHub Pages обслуживает вложенные маршруты через фрагмент URL.
+const Router = IS_ARTIFACT ? MemoryRouter : import.meta.env.MODE === 'pages' ? HashRouter : BrowserRouter;
 import './ui/styles.css';
 import './ui/nutrition.css';
 import './ui/training.css';

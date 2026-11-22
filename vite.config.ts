@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
 
+const pagesBase = process.env.PAGES_BASE_PATH ?? '/fitcore/';
+
 export default defineConfig(({ mode }) => ({
   // Явно IPv4: иначе на Windows сервер может слушать только ::1 и браузер не подключится.
   server: { host: '127.0.0.1' },
@@ -12,7 +14,7 @@ export default defineConfig(({ mode }) => ({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   // Сборка для публикации ссылкой: относительные пути, без service worker, один JS-файл
-  base: mode === 'artifact' ? './' : '/',
+  base: mode === 'artifact' ? './' : mode === 'pages' ? pagesBase : '/',
   build: mode === 'artifact' ? { outDir: 'dist-artifact', assetsInlineLimit: 100_000_000, cssCodeSplit: false, modulePreload: false, rolldownOptions: { output: { inlineDynamicImports: true } } } : undefined,
   plugins: [
     react(),
@@ -24,7 +26,7 @@ export default defineConfig(({ mode }) => ({
         short_name: 'FitCore',
         description: 'Питание, тренировки, прогресс и аналитика в одном приложении',
         lang: 'ru',
-        start_url: '/',
+        start_url: mode === 'pages' ? pagesBase : '/',
         display: 'standalone',
         background_color: '#0f1115',
         theme_color: '#0f1115',
@@ -35,7 +37,7 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
-        navigateFallback: '/index.html',
+        navigateFallback: mode === 'pages' ? `${pagesBase}index.html` : '/index.html',
         // шрифты: после первого открытия работают и без интернета
         runtimeCaching: [
           {
