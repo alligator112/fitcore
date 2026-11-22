@@ -56,6 +56,7 @@ export async function onRequest({ request, env }) {
       messages: [{ role: 'user', content }],
       max_completion_tokens: 1200,
       temperature: 0.1,
+      chat_template_kwargs: { enable_thinking: false },
       response_format: { type: 'json_object' },
     });
   } catch (cause) {
