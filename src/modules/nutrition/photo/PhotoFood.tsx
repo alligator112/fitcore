@@ -70,7 +70,7 @@ export function PhotoFood({
         if (ctl.signal.aborted) return;
         setRows(result.items.map((item, key) => ({ ...item, key, gramsText: String(item.grams) })));
         setNote(result.note);
-        if (!result.items.length) setError('Еду на снимке найти не удалось.');
+        if (!result.items.length) setError(file ? 'Еду на снимке найти не удалось.' : 'Не удалось распознать еду по описанию.');
       } catch (e) {
         if (ctl.signal.aborted || (e instanceof PhotoError && e.message === CANCELLED)) return;
         setRows([]);

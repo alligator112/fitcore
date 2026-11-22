@@ -32,6 +32,7 @@ jobs:
       - run: npm run build -- --mode pages
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          VITE_FOOD_RECOGNITION_URL: ${{ vars.FOOD_RECOGNITION_URL }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

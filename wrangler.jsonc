@@ -1,0 +1,7 @@
+{
+  "name": "fitcore-log",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-11-22",
+  "ai": { "binding": "AI" },
+  "vars": { "GITHUB_PAGES_ORIGIN": "https://olegclaudecode2000-cloud.github.io" }
+}

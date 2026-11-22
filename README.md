@@ -39,6 +39,12 @@ npm run dev
 | `npm run build` | Production-сборка в `dist/` |
 | `npm run build:artifact` | Сборка одним файлом для ссылки (артефакт claude.ai) → `dist-artifact/fitcore.html` |
 
+## Распознавание еды на опубликованном сайте
+
+Cloudflare Pages обслуживает короткий адрес и функцию `/api/recognize-food` с привязкой Workers AI `AI`. Сборка для этой площадки — `npm run build -- --mode cloudflare`. Для публикации используйте `npx wrangler pages deploy dist --project-name <имя-проекта>` из корня репозитория.
+
+В настройках Cloudflare Pages задайте секрет `FOOD_ACCESS_CODE` и передайте код тестировщикам. Подходит случайный код из латинских букв, цифр, `_` и `-`. Для версии на GitHub Pages укажите полный HTTPS-адрес функции в переменной репозитория `FOOD_RECOGNITION_URL` и запустите `Publish FitCore`. Без этой переменной кнопки распознавания в GitHub Pages скрыты. Записи дневника остаются в браузере, а функция получает только снимок или описание еды и уточнение.
+
 ## Структура кода
 
 ```

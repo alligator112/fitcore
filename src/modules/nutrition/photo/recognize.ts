@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Per100 } from '../calc';
 import { MAX_GRAMS } from '../service';
+import { remoteFoodEnabled, requestFoodRecognition } from './remote';
 
 /**
  * Распознавание еды по фото через Claude.
@@ -108,7 +109,7 @@ function loadSample(): Promise<SampleApi | null> {
 
 /** Можно ли здесь распознавать фото. Разрешения не запрашивает. */
 export async function photoAvailable(): Promise<boolean> {
-  return (await loadSample()) !== null;
+  return remoteFoodEnabled || (await loadSample()) !== null;
 }
 
 const MAX_SIDE = 1280;
@@ -156,6 +157,16 @@ export function recognizeText(description: string, hint: string, signal?: AbortS
 }
 
 async function ask(prompt: string, images: Blob[] | undefined, signal?: AbortSignal): Promise<Recognition> {
+  if (remoteFoodEnabled) {
+    try {
+      return parseRecognition(await requestFoodRecognition(prompt, images?.[0], signal));
+    } catch (error) {
+      const message = error instanceof Error && !(error instanceof TypeError) && !(error instanceof SyntaxError)
+        ? error.message
+        : 'Не удалось связаться с сервисом распознавания.';
+      throw new PhotoError(`${message} ${MANUAL}`);
+    }
+  }
   const api = await loadSample();
   if (!api) throw new PhotoError(`Распознавание здесь недоступно. ${MANUAL}`);
   let raw: unknown;
