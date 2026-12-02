@@ -460,7 +460,7 @@ export class TrainingService {
     const timeline = await this.timelineFor(userId, exercise);
     await atomic(this.db, this.bus, async () => {
       // Меняем только то, что отличается: иначе каждая тренировка заново удаляла и создавала всю
-      // историю рекордов, и база разрасталась квадратично (найдено на этапе 8).
+      // историю рекордов, и база разрасталась квадратично.
       const old = await this.repos.personalRecords.where('[userId+exerciseId]', [userId, exerciseId]);
       const key = (r: { recordType: string; value: number; achievedAt: string; workoutSetId: string | null }) => `${r.recordType}|${r.value}|${r.achievedAt}|${r.workoutSetId}`;
       const wanted = new Set(timeline.map(key));

@@ -193,7 +193,7 @@ export function stalls(ctx: RuleContext): InsightDraft[] {
     const s = ex.sessions;
     if (s.length < 5) continue;
     // Застой — это минимум 3 тренировки И минимум 2 недели без роста. При трёх тренировках в неделю
-    // три занятия — всего неделя, а вес обычно растёт шагами раз в 1–2 недели (найдено на этапе 8).
+    // три занятия — всего неделя, а вес обычно растёт шагами раз в 1–2 недели.
     let from = s.length - 3;
     while (from > 0 && diffDays(s[from]!.date, s.at(-1)!.date) < 14) from--;
     if (from < 2) continue;
